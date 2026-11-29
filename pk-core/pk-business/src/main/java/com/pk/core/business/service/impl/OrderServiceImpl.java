@@ -594,6 +594,7 @@ public class OrderServiceImpl implements OrderService {
                     oldStatus, newStatus);
         }
         rejectUnpaidPayosShipment(order, newStatus);
+        rejectManualDeliverWhenGhnTracked(order, newStatus, request.isCarrierConfirmed());
 
         guardTransition(order, newStatus);
         order.setStatus(newStatus);
@@ -852,6 +853,21 @@ public class OrderServiceImpl implements OrderService {
         if (!shipping || !PayosProperties.PROVIDER.equals(order.getPaymentMethod())) return;
         if (OrderEntity.PAID.equals(order.getPaymentStatus())) return;
         throw BusinessException.conflict(ErrorCode.PAYMENT_ALREADY_PROCESSED, "Đơn PayOS chưa thanh toán, chưa thể giao hàng.");
+    }
+
+    /** Best practice: đã có mã GHN → DELIVERED chỉ từ webhook/sync (carrierConfirmed). */
+    private static void rejectManualDeliverWhenGhnTracked(OrderEntity order, String toStatus,
+                                                          boolean carrierConfirmed) {
+        if (!OrderEntity.DELIVERED.equals(toStatus) || carrierConfirmed) {
+            return;
+        }
+        String tracking = order.getTrackingCode();
+        if (tracking == null || tracking.isBlank()) {
+            return;
+        }
+        throw BusinessException.badRequest(ErrorCode.ORDER_STATUS_TRANSITION_INVALID,
+                "Đơn đã có vận đơn GHN (" + tracking + "). Chờ webhook hoặc bấm Đồng bộ khi GHN đã delivered.",
+                order.getStatus(), toStatus);
     }
 
     private static String fullName(String lastName, String firstName) {
@@ -1224,6 +1240,7 @@ public class OrderServiceImpl implements OrderService {
         AdminOrderStatusRequestDto request = new AdminOrderStatusRequestDto();
         request.setStatus(target);
         request.setNote("GHN " + (source == null ? "sync" : source) + ": " + ghnStatus);
+        request.setCarrierConfirmed(true);
         if (trackingCode != null && !trackingCode.isBlank()) {
             request.setTrackingCode(trackingCode.trim());
         }

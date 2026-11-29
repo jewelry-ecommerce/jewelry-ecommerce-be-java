@@ -75,6 +75,8 @@ Nếu vẫn fail: đổi `GHN_FROM_WARD_NAME` sang đúng phường trong danh m
    - Nếu lỗi: response phải hiện message GHN thật (không còn `GHN: {0}`).
 4. Vào portal GHN staging → thấy đơn/mã vận đơn tương ứng.
 5. Đổi / chờ status trên portal → webhook cập nhật admin **hoặc** bấm icon **Đồng bộ vận đơn**.
+   - Đồng bộ chỉ **kéo** status GHN: GHN `delivered` → OMS `DELIVERED`; GHN còn đang giao → OMS giữ `SHIPPING`.
+   - Không có nút “Xác nhận giao thành công” tay khi đã có mã vận đơn (best practice: GHN là nguồn sự thật).
 
 Khi `GHN_ENABLED=false` (mặc định): vẫn đổi status được, mã vận đơn dạng `MOCK-...`; sync trả status mock `ready_to_pick` (OMS không nhảy DELIVERED).
 

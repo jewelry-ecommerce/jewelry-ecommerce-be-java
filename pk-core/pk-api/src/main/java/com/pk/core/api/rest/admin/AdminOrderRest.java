@@ -116,6 +116,8 @@ public class AdminOrderRest extends AbstractRest {
                                  @AuthenticationPrincipal SecurityUser user,
                                  HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
+            // Admin không được tự xác nhận giao khi đã gắn GHN — chỉ webhook/sync.
+            request.setCarrierConfirmed(false);
             return restSuccessHandle.handleSuccess(oms.updateStatus(orderCode, request, AdminOrderReturnRest.actor(user)));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);

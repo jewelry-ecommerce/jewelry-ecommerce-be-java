@@ -26,4 +26,10 @@ public class AdminOrderStatusRequestDto {
     /** Tuỳ chọn - thường điền khi chuyển sang SHIPPING. */
     @Size(max = 100)
     private String trackingCode;
+
+    /**
+     * Chỉ service GHN (webhook/sync) được set {@code true}.
+     * Admin PATCH HTTP luôn {@code false}: không xác nhận giao tay khi đã có vận đơn GHN.
+     */
+    private boolean carrierConfirmed;
 }
