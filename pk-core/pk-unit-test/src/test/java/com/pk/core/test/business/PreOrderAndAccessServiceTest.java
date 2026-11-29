@@ -2,6 +2,7 @@ package com.pk.core.test.business;
 
 import com.pk.core.business.repository.PreOrderConfigRepo;
 import com.pk.core.business.repository.RoleRepo;
+import com.pk.core.business.repository.UserPagePermissionRepo;
 import com.pk.core.business.repository.UserRepo;
 import com.pk.core.business.service.impl.AdminAccessServiceImpl;
 import com.pk.core.business.service.impl.PreOrderServiceImpl;
@@ -38,6 +39,7 @@ class PreOrderAndAccessServiceTest {
     @Mock com.pk.core.business.repository.CollectionRepo collections;
     @Mock UserRepo users;
     @Mock RoleRepo roles;
+    @Mock UserPagePermissionRepo pagePermissions;
 
     private static PreOrderConfigEntity config(long id, boolean enabled, String message) {
         PreOrderConfigEntity c = new PreOrderConfigEntity(enabled, message, 1L);
@@ -109,7 +111,7 @@ class PreOrderAndAccessServiceTest {
         when(users.findAll(any(Sort.class))).thenReturn(List.of(user(2L, "0900000002"), deleted, user(1L, "0900000001")));
         when(roles.findByUserId(1L)).thenReturn(List.of(role(2L, "CUSTOMER"), role(1L, "ADMIN")));
         when(roles.findByUserId(2L)).thenReturn(List.of(role(2L, "CUSTOMER")));
-        AdminAccessServiceImpl service = new AdminAccessServiceImpl(users, roles);
+        AdminAccessServiceImpl service = new AdminAccessServiceImpl(users, roles, pagePermissions);
 
         List<AdminUserResponseDto> list = service.listUsers();
 
@@ -126,7 +128,7 @@ class PreOrderAndAccessServiceTest {
     @Test
     void listRolesSortedById() {
         when(roles.findAll(any(Sort.class))).thenReturn(List.of(role(2L, "CUSTOMER"), role(1L, "ADMIN")));
-        AdminAccessServiceImpl service = new AdminAccessServiceImpl(users, roles);
+        AdminAccessServiceImpl service = new AdminAccessServiceImpl(users, roles, pagePermissions);
 
         List<RoleResponseDto> list = service.listRoles();
 

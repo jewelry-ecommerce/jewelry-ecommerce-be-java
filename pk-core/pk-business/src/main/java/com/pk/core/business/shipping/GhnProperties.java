@@ -25,9 +25,18 @@ public class GhnProperties {
     /** Mã quận/huyện kho lấy hàng (staging). */
     private int fromDistrictId = 1442;
     private String fromWardCode = "21211";
+    /**
+     * Secret verify webhook GHN (header {@code Token} hoặc {@code X-Ghn-Webhook-Token}).
+     * Để trống = không verify (chỉ dùng staging/demo).
+     */
+    private String webhookToken = "";
 
     public boolean ready() {
         return enabled && token != null && !token.isBlank() && shopId > 0
                 && baseUrl != null && baseUrl.startsWith("https://");
+    }
+
+    public boolean webhookTokenConfigured() {
+        return webhookToken != null && !webhookToken.isBlank();
     }
 }

@@ -33,6 +33,7 @@ app:
     default-height-cm: ${GHN_DEFAULT_HEIGHT_CM:10}
     from-district-id: ${GHN_FROM_DISTRICT_ID:1442}
     from-ward-code: ${GHN_FROM_WARD_CODE:21211}
+    webhook-token: ${GHN_WEBHOOK_TOKEN:}
   payment:
     payos:
       enabled: ${PAYOS_ENABLED:false}

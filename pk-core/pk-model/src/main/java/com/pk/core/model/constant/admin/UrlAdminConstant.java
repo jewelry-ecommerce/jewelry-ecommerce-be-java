@@ -95,6 +95,8 @@ public class UrlAdminConstant {
     @UtilityClass
     public static class Order {
         public final String BASE = Common.BASE + "/orders";
+        /** FE: POST order/orders/shipments/ghn/sync-by-client-code → admin/orders/... */
+        public final String GHN_SYNC_BY_CLIENT_CODE = BASE + "/shipments/ghn/sync-by-client-code";
     }
 
     /** AdminOrderReturnRest (yêu cầu đổi/trả hàng): POST .../list, POST .../quote|commit, GET/PUT /{id}, PUT /{id}/approve|reject. */

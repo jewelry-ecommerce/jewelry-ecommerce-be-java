@@ -78,6 +78,44 @@ public class GhnClient {
         return out;
     }
 
+    /** Tra cứu vận đơn theo mã GHN ({@code order_code}). */
+    public Map<String, Object> getOrderDetailByTrackingCode(String trackingCode) {
+        if (!properties.ready()) {
+            return mockDetail(trackingCode, null);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("order_code", trackingCode);
+        return toDetailMap(post("/shiip/public-api/v2/shipping-order/detail", body));
+    }
+
+    /** Tra cứu vận đơn theo mã đơn OMS (= client_order_code gửi lúc tạo). */
+    public Map<String, Object> getOrderDetailByClientOrderCode(String clientOrderCode) {
+        if (!properties.ready()) {
+            return mockDetail(null, clientOrderCode);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("client_order_code", clientOrderCode);
+        return toDetailMap(post("/shiip/public-api/v2/shipping-order/detail-by-client-code", body));
+    }
+
+    private static Map<String, Object> mockDetail(String trackingCode, String clientOrderCode) {
+        Map<String, Object> mock = new LinkedHashMap<>();
+        mock.put("order_code", trackingCode != null ? trackingCode : "MOCK-" + clientOrderCode);
+        mock.put("client_order_code", clientOrderCode);
+        mock.put("status", "ready_to_pick");
+        mock.put("mock", true);
+        return mock;
+    }
+
+    private static Map<String, Object> toDetailMap(JsonNode data) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("order_code", data.path("order_code").asText(null));
+        out.put("client_order_code", data.path("client_order_code").asText(null));
+        out.put("status", data.path("status").asText(null));
+        out.put("mock", false);
+        return out;
+    }
+
     private JsonNode post(String path, Map<String, Object> body) {
         try {
             JsonNode root = ghnRestClient.post()

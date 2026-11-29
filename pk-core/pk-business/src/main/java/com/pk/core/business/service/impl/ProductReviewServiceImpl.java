@@ -127,7 +127,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
     private ProductReviewEntity require(Long id) {
         ProductReviewEntity r = reviews.findOne(id);
         if (r == null) {
-            throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đánh giá " + id);
+            throw new ResourceNotFoundException("Đánh giá", "ProductReview", id);
         }
         return r;
     }

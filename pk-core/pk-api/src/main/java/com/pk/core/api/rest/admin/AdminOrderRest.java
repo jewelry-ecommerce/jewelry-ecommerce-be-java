@@ -33,6 +33,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * API admin - Đơn hàng/OMS (document/09-tong-hop-api-fe.md mục L). Gói api.rest.admin (pk-api),
  * TÁCH RIÊNG khỏi Rest storefront (OrderRest, gói api.rest) - xem claude/RULE-CODE.md. Mọi route ở
@@ -253,6 +255,22 @@ public class AdminOrderRest extends AbstractRest {
                            HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
             return restSuccessHandle.handleSuccess(oms.addNote(orderCode, request, AdminOrderReturnRest.actor(user)));
+        } catch (Exception ex) {
+            return restErrorHandle.handleException(ex, httpRequest, httpResponse);
+        }
+    }
+
+    /** FE: POST order/orders/shipments/ghn/sync-by-client-code — kéo status GHN về OMS. */
+    @PostMapping(UrlAdminConstant.Order.GHN_SYNC_BY_CLIENT_CODE)
+    public BaseRes syncGhnByClientCode(@RequestBody(required = false) Map<String, Object> body,
+                                       HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        try {
+            Object raw = body == null ? null : body.get("clientOrderCode");
+            if (raw == null && body != null) {
+                raw = body.get("orderCode");
+            }
+            String code = raw == null ? null : String.valueOf(raw);
+            return restSuccessHandle.handleSuccess(orderService.syncGhnByClientOrderCode(code));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }

@@ -15,6 +15,9 @@ public interface OrderRepo extends PkRepo<OrderEntity, Long> {
      * có người dùng đăng nhập nên không có userId để lọc theo IDOR như findByCodeAndUserId). */
     OrderEntity findByCode(@Param("code") String code);
 
+    /** Tra theo mã vận đơn GHN (webhook / sync). */
+    OrderEntity findByTrackingCode(@Param("trackingCode") String trackingCode);
+
     OrderEntity findByIdForUpdate(@Param("id") Long id);
 
     List<OrderEntity> findByUserId(@Param("userId") Long userId);

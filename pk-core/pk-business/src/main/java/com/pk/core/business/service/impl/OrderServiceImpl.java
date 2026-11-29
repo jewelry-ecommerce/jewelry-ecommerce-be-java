@@ -19,6 +19,7 @@ import com.pk.core.business.repository.PaymentRepo;
 import com.pk.core.business.repository.ProductRepo;
 import com.pk.core.business.repository.ProductSkuRepo;
 import com.pk.core.business.payment.PayosProperties;
+import com.pk.core.business.shipping.GhnStatusMapper;
 import com.pk.core.business.service.GhnShippingService;
 import com.pk.core.business.service.OrderService;
 import com.pk.core.business.service.PromotionPricingService;
@@ -1188,6 +1189,94 @@ public class OrderServiceImpl implements OrderService {
                     "Đơn hàng " + order.getCode() + " vừa được cập nhật bởi thao tác khác, vui lòng tải lại",
                     order.getStatus(), toStatus);
         }
+    }
+
+    @Transactional
+    @Override
+    public Map<String, Object> applyGhnCarrierStatus(String clientOrderCode, String trackingCode,
+                                                     String ghnStatus, String source) {
+        OrderEntity order = resolveGhnOrder(clientOrderCode, trackingCode);
+        if (order == null) {
+            return ghnApplyResult(false, false, null, null, ghnStatus, "ORDER_NOT_FOUND");
+        }
+        String target = GhnStatusMapper.toOrderStatus(ghnStatus);
+        if (target == null) {
+            return ghnApplyResult(true, false, order.getCode(), order.getStatus(), ghnStatus, "NO_OMS_CHANGE");
+        }
+        if (target.equals(order.getStatus())) {
+            return ghnApplyResult(true, false, order.getCode(), order.getStatus(), ghnStatus, "ALREADY_IN_STATUS");
+        }
+        if (!order.canTransitionTo(target)) {
+            return ghnApplyResult(true, false, order.getCode(), order.getStatus(), ghnStatus, "TRANSITION_SKIPPED");
+        }
+        AdminOrderStatusRequestDto request = new AdminOrderStatusRequestDto();
+        request.setStatus(target);
+        request.setNote("GHN " + (source == null ? "sync" : source) + ": " + ghnStatus);
+        if (trackingCode != null && !trackingCode.isBlank()) {
+            request.setTrackingCode(trackingCode.trim());
+        }
+        OrderResponseDto updated = updateStatus(order.getCode(), request);
+        return ghnApplyResult(true, true, updated.getCode(), updated.getStatus(), ghnStatus, "APPLIED");
+    }
+
+    @Transactional
+    @Override
+    public Map<String, Object> syncGhnByClientOrderCode(String clientOrderCode) {
+        String code = clientOrderCode == null ? "" : clientOrderCode.trim();
+        if (code.isEmpty()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Thiếu mã đơn để đồng bộ vận đơn");
+        }
+        Map<String, Object> detail = ghnShipping.detailByClientOrderCode(code);
+        String ghnStatus = detail.get("status") == null ? null : String.valueOf(detail.get("status"));
+        String tracking = detail.get("order_code") == null ? null : String.valueOf(detail.get("order_code"));
+        Map<String, Object> result = applyGhnCarrierStatus(code, tracking, ghnStatus, "sync");
+        result.put("ghnDetail", detail);
+        return result;
+    }
+
+    @Transactional
+    @Override
+    public Map<String, Object> handleGhnWebhook(Map<String, Object> payload) {
+        Map<String, Object> body = payload == null ? Map.of() : payload;
+        String tracking = firstPayloadString(body, "OrderCode", "order_code");
+        String clientCode = firstPayloadString(body, "ClientOrderCode", "client_order_code");
+        String ghnStatus = firstPayloadString(body, "Status", "status");
+        return applyGhnCarrierStatus(clientCode, tracking, ghnStatus, "webhook");
+    }
+
+    private OrderEntity resolveGhnOrder(String clientOrderCode, String trackingCode) {
+        if (clientOrderCode != null && !clientOrderCode.isBlank()) {
+            OrderEntity byCode = orders.findByCode(clientOrderCode.trim());
+            if (byCode != null) {
+                return byCode;
+            }
+        }
+        if (trackingCode != null && !trackingCode.isBlank()) {
+            return orders.findByTrackingCode(trackingCode.trim());
+        }
+        return null;
+    }
+
+    private static Map<String, Object> ghnApplyResult(boolean matched, boolean synced, String orderCode,
+                                                      String orderStatus, String ghnStatus, String reason) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("matched", matched);
+        out.put("synced", synced);
+        out.put("orderCode", orderCode);
+        out.put("orderStatus", orderStatus);
+        out.put("ghnStatus", ghnStatus);
+        out.put("reason", reason);
+        return out;
+    }
+
+    private static String firstPayloadString(Map<String, Object> body, String... keys) {
+        for (String key : keys) {
+            Object value = body.get(key);
+            if (value != null && !String.valueOf(value).isBlank()) {
+                return String.valueOf(value).trim();
+            }
+        }
+        return null;
     }
 
     /** SKU bán được: SKU PUBLISHED và sản phẩm cha còn tồn tại, chưa xóa, đang PUBLISHED. */

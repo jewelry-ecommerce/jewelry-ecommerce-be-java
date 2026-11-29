@@ -31,6 +31,14 @@ public class GhnShippingService {
         return out;
     }
 
+    public Map<String, Object> detailByClientOrderCode(String clientOrderCode) {
+        return ghnClient.getOrderDetailByClientOrderCode(clientOrderCode);
+    }
+
+    public Map<String, Object> detailByTrackingCode(String trackingCode) {
+        return ghnClient.getOrderDetailByTrackingCode(trackingCode);
+    }
+
     /** Tạo vận đơn khi admin chuyển đơn sang SHIPPING; gắn trackingCode. */
     public Map<String, Object> createShipmentForOrder(OrderEntity order) {
         String name = order.getShipRecipientName() == null ? "Khach" : order.getShipRecipientName();

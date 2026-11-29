@@ -87,7 +87,7 @@ class FeResponseShapeTest {
 
     @Test
     void userHasFirstLastNameStatusAndType() {
-        JsonNode n = json(new UserResponseDto(3L, "a@b.c", "Trần Thị Bích", "0900000000", List.of("CUSTOMER")));
+        JsonNode n = json(new UserResponseDto(3L, "a@b.c", "Trần Thị Bích", "0900000000", List.of("CUSTOMER"), false, List.of()));
         assertEquals("Bích", n.get("firstName").asText());
         assertEquals("Trần Thị", n.get("lastName").asText());
         assertEquals("ACTIVE", n.get("status").asText());

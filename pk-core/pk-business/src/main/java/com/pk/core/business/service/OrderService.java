@@ -89,4 +89,17 @@ public interface OrderService {
     /** Đơn thay thế cho yêu cầu đổi hàng: `credit` = giá trị hàng đã trả, trừ vào đơn mới. */
     OrderResponseDto createExchangeOrder(String sourceKey, java.util.Map<Long, Integer> qtyBySku, BigDecimal credit,
                                          String note, Long adminId);
+
+    /**
+     * Áp status GHN lên đơn (webhook / sync). Tìm theo clientOrderCode hoặc trackingCode.
+     * Chỉ đổi OMS khi map ra DELIVERED/CANCELLED và transition hợp lệ.
+     */
+    java.util.Map<String, Object> applyGhnCarrierStatus(String clientOrderCode, String trackingCode,
+                                                        String ghnStatus, String source);
+
+    /** Admin: kéo detail GHN theo mã đơn OMS rồi áp status. */
+    java.util.Map<String, Object> syncGhnByClientOrderCode(String clientOrderCode);
+
+    /** Public webhook GHN → tìm đơn + áp status. */
+    java.util.Map<String, Object> handleGhnWebhook(java.util.Map<String, Object> payload);
 }

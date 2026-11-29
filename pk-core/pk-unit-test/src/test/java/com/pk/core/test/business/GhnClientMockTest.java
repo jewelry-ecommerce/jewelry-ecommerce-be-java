@@ -23,5 +23,9 @@ class GhnClientMockTest {
         Map<String, Object> created = client.createShippingOrder("ORD-1", "A", "090", "1 Lê Lợi", 1442, "21211", 0);
         assertTrue(Boolean.TRUE.equals(created.get("mock")));
         assertEquals("MOCK-ORD-1", created.get("order_code"));
+
+        Map<String, Object> detail = client.getOrderDetailByClientOrderCode("ORD-1");
+        assertTrue(Boolean.TRUE.equals(detail.get("mock")));
+        assertEquals("ready_to_pick", detail.get("status"));
     }
 }

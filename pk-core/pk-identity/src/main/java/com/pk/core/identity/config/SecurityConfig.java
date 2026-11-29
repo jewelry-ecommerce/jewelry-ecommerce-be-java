@@ -84,6 +84,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, v1(UrlConstant.Payment.BASE + "/payos/return")).permitAll()
                         .requestMatchers(HttpMethod.GET, v1(UrlConstant.Payment.BASE + "/payos/cancel")).permitAll()
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Payment.BASE + "/payos/webhook")).permitAll()
+                        // Webhook GHN: không JWT; verify GHN_WEBHOOK_TOKEN trong GhnRest nếu cấu hình.
+                        .requestMatchers(HttpMethod.POST, v1(UrlConstant.Ghn.WEBHOOK)).permitAll()
                         // Webhook cổng thanh toán: không có Bearer token, tự xác thực bằng chữ ký (mục F)
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Payment.BASE + "/**")).permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()

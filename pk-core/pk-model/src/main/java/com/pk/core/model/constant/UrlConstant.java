@@ -77,11 +77,13 @@ public class UrlConstant {
         public final String BASE = Storefront.BASE + "/order-returns";
     }
 
-    /** GhnRest — tính phí / tạo vận đơn staging GHN (đồ án). */
+    /** GhnRest — tính phí / webhook / tạo vận đơn staging GHN (đồ án). */
     @UtilityClass
     public static class Ghn {
         public final String BASE = Storefront.BASE + "/shipping/ghn";
         public final String FEE = BASE + "/fee";
+        /** Public callback từ GHN (không JWT; verify webhookToken nếu cấu hình). */
+        public final String WEBHOOK = BASE + "/webhook";
     }
 
     /** CheckoutRest (pk-api) - xem trước giá đơn hàng, không cần đăng nhập (dựa cart context gửi
