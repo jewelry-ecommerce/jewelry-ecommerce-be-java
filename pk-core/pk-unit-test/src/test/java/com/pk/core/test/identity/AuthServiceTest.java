@@ -4,8 +4,10 @@ import com.pk.core.common.exception.BusinessException;
 import com.pk.core.identity.service.AuthService;
 import com.pk.core.identity.service.impl.AuthServiceImpl;
 import com.pk.core.identity.service.RefreshTokenService;
+import com.pk.core.model.dto.request.ChangePasswordRequestDto;
 import com.pk.core.model.dto.request.LoginRequestDto;
 import com.pk.core.model.dto.request.RegisterRequestDto;
+import com.pk.core.model.dto.response.MessageResponseDto;
 import com.pk.core.model.dto.response.TokenResponseDto;
 import com.pk.core.identity.security.jwt.JwtProvider;
 import com.pk.core.model.entity.RoleEntity;
@@ -160,5 +162,35 @@ class AuthServiceTest {
 
         assertEquals("access", res.getAccessToken());
         assertEquals(900, res.getExpiresIn());
+    }
+
+    @Test
+    void changePasswordRejectsWrongCurrentPassword() {
+        UserEntity u = user(true);
+        when(users.findOne(1L)).thenReturn(u);
+        when(encoder.matches("old-wrong", "hashed")).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.changePassword(1L, new ChangePasswordRequestDto("old-wrong", "newpassword")));
+
+        assertEquals("WRONG_PASSWORD", ex.getCode());
+        verify(users, never()).update(any());
+        verify(refreshTokens, never()).revokeAllForUser(any());
+    }
+
+    @Test
+    void changePasswordUpdatesHashAndRevokesSessions() {
+        UserEntity u = user(true);
+        when(users.findOne(1L)).thenReturn(u);
+        when(encoder.matches("password1", "hashed")).thenReturn(true);
+        when(encoder.matches("newpassword", "hashed")).thenReturn(false);
+        when(encoder.encode("newpassword")).thenReturn("hashed-new");
+
+        MessageResponseDto res = service.changePassword(1L, new ChangePasswordRequestDto("password1", "newpassword"));
+
+        assertEquals(true, res.isSuccess());
+        assertEquals("hashed-new", u.getPasswordHash());
+        verify(users).update(u);
+        verify(refreshTokens).revokeAllForUser(1L);
     }
 }

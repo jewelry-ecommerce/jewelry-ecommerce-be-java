@@ -1,8 +1,10 @@
 package com.pk.core.identity.service;
 
+import com.pk.core.model.dto.request.ChangePasswordRequestDto;
 import com.pk.core.model.dto.request.LoginRequestDto;
 import com.pk.core.model.dto.request.RegisterRequestDto;
 import com.pk.core.model.dto.request.UpdateProfileRequestDto;
+import com.pk.core.model.dto.response.MessageResponseDto;
 import com.pk.core.model.dto.response.TokenResponseDto;
 import com.pk.core.model.dto.response.UserResponseDto;
 
@@ -28,4 +30,10 @@ public interface AuthService {
     /** Sửa hồ sơ (tên, email) - KHÔNG phải cơ chế authen (register/login/refresh/logout), chỉ cập
      * nhật thông tin hiển thị. Theo document/09-tong-hop-api-fe.md mục B: PUT /storefront/me. */
     UserResponseDto updateProfile(Long userId, UpdateProfileRequestDto req);
+
+    /**
+     * Đổi mật khẩu user đang login: xác minh mật khẩu hiện tại, mã hoá mật khẩu mới, revoke mọi refresh token.
+     * Rule mật khẩu mới: 8–72 ký tự (không bắt hoa/số/ký tự đặc biệt).
+     */
+    MessageResponseDto changePassword(Long userId, ChangePasswordRequestDto req);
 }

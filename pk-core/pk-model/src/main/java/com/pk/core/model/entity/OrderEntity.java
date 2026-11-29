@@ -12,6 +12,9 @@ import vn.com.unit.miragesql.miragesql.annotation.PrimaryKey.GenerationType;
 import vn.com.unit.miragesql.miragesql.annotation.Table;
 
 import java.math.BigDecimal;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
@@ -186,9 +189,16 @@ public class OrderEntity extends UpdateEntity {
         this.status = CANCELLED;
     }
 
-    /** Mốc thời gian mili-giây + số ngẫu nhiên 3 chữ số - đủ dùng cho quy mô đồ án, KHÔNG đảm bảo
-     * tuyệt đối duy nhất dưới tải rất cao đồng thời (cột code vẫn có UNIQUE ở DB để chặn nếu trùng). */
+    private static final ZoneId ORDER_CODE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter ORDER_CODE_DATE = DateTimeFormatter.ofPattern("ddMMyyyy");
+
+    /**
+     * {@code JW} + ngày tạo {@code ddMMyyyy} (GMT+7) + random 4 số.
+     * Ví dụ: {@code JW291120264567}. Cột {@code code} UNIQUE ở DB chặn trùng hiếm.
+     */
     private static String generateCode() {
-        return "DH" + System.currentTimeMillis() + ThreadLocalRandom.current().nextInt(100, 999);
+        String day = ZonedDateTime.now(ORDER_CODE_ZONE).format(ORDER_CODE_DATE);
+        int suffix = ThreadLocalRandom.current().nextInt(1000, 10000);
+        return "JW" + day + suffix;
     }
 }

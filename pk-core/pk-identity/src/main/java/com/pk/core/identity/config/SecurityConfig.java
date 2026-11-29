@@ -50,6 +50,14 @@ public class SecurityConfig {
                         .requestMatchers(v1(UrlConstant.Wishlist.BASE + "/**")).authenticated()
                         // Lịch sử tìm kiếm của tài khoản: bắt buộc đăng nhập, cũng PHẢI đứng trước rule GET công khai của Product.BASE.
                         .requestMatchers(v1(UrlConstant.Product.SEARCH + "/history"), v1(UrlConstant.Product.SEARCH + "/history/**")).authenticated()
+                        // Đánh giá theo đơn / đơn đã review: bắt buộc đăng nhập (đặt TRƯỚC GET Product.BASE công khai).
+                        .requestMatchers(HttpMethod.GET,
+                                v1(UrlConstant.Product.REVIEWS + "/my/**"),
+                                v1(UrlConstant.Product.REVIEWS + "/order/**")).authenticated()
+                        .requestMatchers(HttpMethod.POST, v1(UrlConstant.Product.REVIEWS),
+                                v1(UrlConstant.Product.REVIEWS + "/**")).authenticated()
+                        .requestMatchers(HttpMethod.PUT, v1(UrlConstant.Product.REVIEWS + "/**")).authenticated()
+                        .requestMatchers(HttpMethod.DELETE, v1(UrlConstant.Product.REVIEWS + "/**")).authenticated()
                         // Giỏ hàng: công khai cho khách vãng lai (header X-Guest-Cart-Id); gộp giỏ vào tài khoản thì bắt buộc
                         // đăng nhập - rule merge cụ thể đặt TRƯỚC rule chung.
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Cart.BASE + "/merge")).authenticated()

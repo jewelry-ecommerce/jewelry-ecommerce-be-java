@@ -11,7 +11,7 @@ import vn.com.unit.miragesql.miragesql.annotation.PrimaryKey;
 import vn.com.unit.miragesql.miragesql.annotation.PrimaryKey.GenerationType;
 import vn.com.unit.miragesql.miragesql.annotation.Table;
 
-/** Đánh giá sản phẩm — khách tạo, admin duyệt/từ chối/reply. */
+/** Đánh giá sản phẩm — khách đã mua tạo (auto APPROVED); admin chỉ xem/reply. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -52,7 +52,7 @@ public class ProductReviewEntity extends UpdateEntity {
     private String imagesJson = "[]";
 
     @Column(name = "status")
-    private String status = PENDING;
+    private String status = APPROVED;
 
     @Column(name = "admin_reply")
     private String adminReply;

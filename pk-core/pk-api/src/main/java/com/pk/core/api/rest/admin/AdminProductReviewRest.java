@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** Admin duyệt đánh giá sản phẩm. */
+/** Admin xem/reply đánh giá sản phẩm (tạo từ khách đã mua → auto APPROVED). */
 @RestController
 @RequestMapping(UrlConstant.Common.API + UrlConstant.Common.VERSION)
 @RequiredArgsConstructor

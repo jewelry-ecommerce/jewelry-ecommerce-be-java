@@ -31,6 +31,7 @@ public class UrlAdminConstant {
         public final String LOGIN = BASE + "/login";
         public final String LOGOUT = BASE + "/logout";
         public final String ME = BASE + "/me";
+        public final String CHANGE_PASSWORD = BASE + "/change-password";
     }
 
     /** AdminCatalogRest (pk-api, gói api.rest.admin - mục J spec). Sub-path còn lại (path variable,

@@ -9,9 +9,11 @@ import com.pk.core.identity.service.RefreshTokenService;
 import com.pk.core.common.exception.BusinessException;
 import com.pk.core.common.exception.ResourceNotFoundException;
 import com.pk.core.common.util.PhoneUtil;
+import com.pk.core.model.dto.request.ChangePasswordRequestDto;
 import com.pk.core.model.dto.request.LoginRequestDto;
 import com.pk.core.model.dto.request.RegisterRequestDto;
 import com.pk.core.model.dto.request.UpdateProfileRequestDto;
+import com.pk.core.model.dto.response.MessageResponseDto;
 import com.pk.core.model.dto.response.PagePermissionItemDto;
 import com.pk.core.model.dto.response.TokenResponseDto;
 import com.pk.core.model.dto.response.UserResponseDto;
@@ -137,6 +139,26 @@ public class AuthServiceImpl implements AuthService {
         user.touch();
         users.update(user);
         return toUserDto(user);
+    }
+
+    @Transactional
+    @Override
+    public MessageResponseDto changePassword(Long userId, ChangePasswordRequestDto req) {
+        UserEntity user = users.findOne(userId);
+        if (user == null) {
+            throw new ResourceNotFoundException("Người dùng", "User", userId);
+        }
+        if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {
+            throw BusinessException.badRequest(ErrorCode.WRONG_PASSWORD, "Mật khẩu hiện tại không đúng");
+        }
+        if (passwordEncoder.matches(req.getNewPassword(), user.getPasswordHash())) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+        user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        user.touch();
+        users.update(user);
+        refreshTokens.revokeAllForUser(userId);
+        return MessageResponseDto.ok("Đã đổi mật khẩu");
     }
 
     private TokenResponseDto tokensFor(UserEntity user, String refreshToken) {

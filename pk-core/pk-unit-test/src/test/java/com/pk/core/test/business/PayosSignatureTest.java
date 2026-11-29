@@ -38,6 +38,7 @@ class PayosSignatureTest {
         assertTrue(PayosGateway.allowed("https://pay.payos.vn/web/abc"));
         assertFalse(PayosGateway.allowed("https://evil.payos.vn/web/abc"));
         assertFalse(PayosGateway.allowed("http://pay.payos.vn/web/abc"));
-        assertEquals("370128646", PayosGateway.describe("DH1794913701286466"));
+        // PayOS description max 9 ký tự → lấy đuôi mã đơn.
+        assertEquals("120264567", PayosGateway.describe("JW291120264567"));
     }
 }

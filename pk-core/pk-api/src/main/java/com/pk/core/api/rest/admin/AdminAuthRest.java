@@ -9,6 +9,7 @@ import com.pk.core.common.web.BaseRes;
 import com.pk.core.business.web.AbstractRest;
 import com.pk.core.identity.service.AuthService;
 import com.pk.core.identity.security.model.SecurityUser;
+import com.pk.core.model.dto.request.ChangePasswordRequestDto;
 import com.pk.core.model.dto.request.LoginRequestDto;
 import com.pk.core.model.dto.request.RefreshRequestDto;
 
@@ -70,6 +71,17 @@ public class AdminAuthRest extends AbstractRest {
                        HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
             return restSuccessHandle.handleSuccess(authService.me(principal.getId()));
+        } catch (Exception ex) {
+            return restErrorHandle.handleException(ex, httpRequest, httpResponse);
+        }
+    }
+
+    @PostMapping(UrlAdminConstant.Auth.CHANGE_PASSWORD)
+    public BaseRes changePassword(@AuthenticationPrincipal SecurityUser principal,
+                                   @Valid @RequestBody ChangePasswordRequestDto request,
+                                   HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        try {
+            return restSuccessHandle.handleSuccess(authService.changePassword(principal.getId(), request));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }

@@ -111,8 +111,9 @@ public static final String ORDER_NOTES = "order_notes";
     // Phân quyền trang theo user (V43)
     public static final String USER_PAGE_PERMISSIONS = "user_page_permissions";
 
-    // Đánh giá sản phẩm (V44)
+    // Đánh giá sản phẩm (V44) + thread reply (V46)
     public static final String PRODUCT_REVIEWS = "product_reviews";
+    public static final String PRODUCT_REVIEW_REPLIES = "product_review_replies";
 
     private TableConstant() {
     }
