@@ -71,6 +71,8 @@ public final class ErrorCode {
     public static final String FILE_NOT_AVAILABLE = "FILE_NOT_AVAILABLE";
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+    /** Lỗi gọi GHN (create/detail/fee) — message chi tiết ở {0}. */
+    public static final String GHN_API_FAILED = "GHN_API_FAILED";
     public static final String VOUCHER_EXPIRED = "VOUCHER_EXPIRED";
     public static final String VOUCHER_MIN_ORDER_NOT_MET = "VOUCHER_MIN_ORDER_NOT_MET";
     public static final String VOUCHER_NOT_STARTED = "VOUCHER_NOT_STARTED";

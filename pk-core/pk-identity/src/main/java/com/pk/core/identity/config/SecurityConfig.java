@@ -86,6 +86,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Payment.BASE + "/payos/webhook")).permitAll()
                         // Webhook GHN: không JWT; verify GHN_WEBHOOK_TOKEN trong GhnRest nếu cấu hình.
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Ghn.WEBHOOK)).permitAll()
+                        // Master-data tỉnh/phường GHN v3: công khai (checkout + form địa chỉ).
+                        .requestMatchers(HttpMethod.GET, v1(UrlConstant.Location.PROVINCES),
+                                v1(UrlConstant.Location.PROVINCES + "/**")).permitAll()
                         // Webhook cổng thanh toán: không có Bearer token, tự xác thực bằng chữ ký (mục F)
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Payment.BASE + "/**")).permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
@@ -100,31 +103,48 @@ public class SecurityConfig {
                         // rule /actuator/** cụ thể hơn nhưng TRƯỚC anyRequest() mặc định, đúng thứ tự
                         // matcher cụ thể -> rộng dần của Spring Security.
                         .requestMatchers(HttpMethod.POST, v1(UrlAdminConstant.Auth.LOGIN)).permitAll()
-                        // Phân quyền khu quản trị theo vai trò: ADMIN toàn quyền; CATALOG_MANAGER chỉ nhóm
-                        // danh mục/nội dung; ORDER_MANAGER chỉ nhóm đơn hàng/kho/khách. Quản lý tài khoản, vai trò
-                        // và cấu hình đặt trước chỉ ADMIN. Rule cụ thể đặt TRƯỚC rule chung "/admin/**".
+                        // Domain roles: PIM / CMS / Promotion / OMS / WMS / CS (ADMIN/ROOT toàn quyền).
+                        // Rule cụ thể đặt TRƯỚC catch-all "/admin/**".
                         .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/auth/**"))
-                        .hasAnyRole("ROOT", "ADMIN", "CATALOG_MANAGER", "ORDER_MANAGER")
+                        .hasAnyRole("ROOT", "ADMIN", "PIM_MANAGER", "CMS_MANAGER", "PROMOTION_MANAGER",
+                                "OMS_MANAGER", "WMS_MANAGER", "CS_MANAGER",
+                                "CATALOG_MANAGER", "ORDER_MANAGER")
                         // Matrix phân quyền trang: chỉ ROOT.
                         .requestMatchers(v1(UrlAdminConstant.Access.PERMISSION_PAGES),
                                 v1(UrlAdminConstant.Access.USERS + "/*/page-permissions"))
                         .hasRole("ROOT")
+                        // Upload media dùng chung PIM + CMS + Promotion.
+                        .requestMatchers(v1(UrlAdminConstant.Catalog.UPLOAD))
+                        .hasAnyRole("ROOT", "ADMIN", "PIM_MANAGER", "CMS_MANAGER", "PROMOTION_MANAGER",
+                                "CATALOG_MANAGER")
+                        // PIM — catalog / import-export SP / duyệt đánh giá.
                         .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/catalog/**"),
-                                v1(UrlAdminConstant.Common.BASE + "/promotions/**"),
-                                v1(UrlAdminConstant.Common.BASE + "/vouchers/**"),
-                                v1(UrlAdminConstant.Common.BASE + "/cms/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/ie/**"),
+                                v1(UrlAdminConstant.Common.BASE + "/product-reviews/**"))
+                        .hasAnyRole("ROOT", "ADMIN", "PIM_MANAGER", "CATALOG_MANAGER")
+                        // CMS — trang, navigation, banner, badge.
+                        .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/cms/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/banner/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/badge-templates/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/badge-flow/**"))
-                        .hasAnyRole("ROOT", "ADMIN", "CATALOG_MANAGER")
+                        .hasAnyRole("ROOT", "ADMIN", "CMS_MANAGER", "CATALOG_MANAGER")
+                        // Promotion — chiến dịch / voucher.
+                        .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/promotions/**"),
+                                v1(UrlAdminConstant.Common.BASE + "/vouchers/**"))
+                        .hasAnyRole("ROOT", "ADMIN", "PROMOTION_MANAGER", "CATALOG_MANAGER")
+                        // OMS — đơn, đổi trả, KH, dashboard, pre-order.
                         .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/orders/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/order-returns/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/dashboard/**"),
-                                v1(UrlAdminConstant.Common.BASE + "/inventory/**"),
                                 v1(UrlAdminConstant.Common.BASE + "/customers/**"),
-                                v1(UrlAdminConstant.Common.BASE + "/customer-request/**"))
-                        .hasAnyRole("ROOT", "ADMIN", "ORDER_MANAGER")
+                                v1(UrlAdminConstant.Common.BASE + "/pre-orders/**"))
+                        .hasAnyRole("ROOT", "ADMIN", "OMS_MANAGER", "ORDER_MANAGER")
+                        // WMS — tồn kho.
+                        .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/inventory/**"))
+                        .hasAnyRole("ROOT", "ADMIN", "WMS_MANAGER", "ORDER_MANAGER")
+                        // CS — yêu cầu khách hàng.
+                        .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/customer-request/**"))
+                        .hasAnyRole("ROOT", "ADMIN", "CS_MANAGER", "ORDER_MANAGER")
                         .requestMatchers(v1(UrlAdminConstant.Common.BASE + "/**")).hasAnyRole("ROOT", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

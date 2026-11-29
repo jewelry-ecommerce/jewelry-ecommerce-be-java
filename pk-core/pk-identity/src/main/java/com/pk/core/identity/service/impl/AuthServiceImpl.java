@@ -89,7 +89,7 @@ public class AuthServiceImpl implements AuthService {
         }
         // Khác login() thường: bắt buộc có role ADMIN, sai thì 403 (đã xác thực đúng danh tính, chỉ
         // không đủ quyền - không dùng lại INVALID_CREDENTIALS vì đó là lỗi 401 sai danh tính).
-        // Vai trò nhân viên (ADMIN/CATALOG_MANAGER/ORDER_MANAGER) đều đăng nhập được khu quản trị; quyền vào từng
+        // Vai trò nhân viên (ADMIN / PIM / CMS / Promotion / OMS / WMS / CS) đăng nhập khu quản trị; quyền vào từng
         // nhóm API do SecurityConfig quyết định theo role.
         if (RoleEntity.STAFF_ROLES.stream().noneMatch(user::hasRole)) {
             throw BusinessException.forbidden(ErrorCode.FORBIDDEN, "Tài khoản không có quyền quản trị");

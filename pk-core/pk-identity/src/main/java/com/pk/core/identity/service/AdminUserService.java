@@ -12,15 +12,19 @@ import java.util.List;
  * cần PasswordEncoder, RefreshTokenService và bảng quyền {@code Permission}. */
 public interface AdminUserService {
 
-    AdminUserResponseDto create(AdminUserCreateRequestDto req);
+    /** Tạo user. actorRoot=true → được gán ADMIN; actorRoot=false (ADMIN Retail) → chỉ module domain. */
+    AdminUserResponseDto create(boolean actorRoot, AdminUserCreateRequestDto req);
 
     AdminUserResponseDto findById(Long id);
 
-    /** PATCH: sửa họ tên/email, khoá-mở khoá. Không cho tự khoá chính mình. Khoá tài khoản thu hồi mọi refresh token. */
-    AdminUserResponseDto update(Long actorId, Long id, AdminUserUpdateRequestDto req);
+    /** PATCH: sửa họ tên/email, Active/Inactive. Không cho tự khoá mình; ADMIN không sửa ADMIN/ROOT. */
+    AdminUserResponseDto update(boolean actorRoot, Long actorId, Long id, AdminUserUpdateRequestDto req);
 
-    /** Gán vai trò (thay toàn bộ). Không cho tự gỡ ADMIN của chính mình. Thu hồi refresh token để vai trò mới có hiệu lực. */
-    AdminUserResponseDto assignRoles(Long actorId, Long id, AdminUserRolesRequestDto req);
+    /** Gán vai trò (thay toàn bộ). Chỉ ROOT gán được ADMIN. Bắt buộc ≥1 role. Không cho tự gỡ ADMIN của chính mình. */
+    AdminUserResponseDto assignRoles(boolean actorRoot, Long actorId, Long id, AdminUserRolesRequestDto req);
+
+    /** Xoá mềm tài khoản. Không tự xoá mình; ADMIN không xoá tài khoản ADMIN/ROOT. */
+    void delete(boolean actorRoot, Long actorId, Long id);
 
     /** Danh sách vai trò kèm quyền chi tiết. */
     List<RoleResponseDto> listRoles();

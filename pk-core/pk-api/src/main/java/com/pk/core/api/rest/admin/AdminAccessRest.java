@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,10 +56,11 @@ public class AdminAccessRest extends AbstractRest {
     }
 
     @PostMapping(UrlAdminConstant.Access.USERS)
-    public BaseRes createUser(@Valid @RequestBody AdminUserCreateRequestDto request,
+    public BaseRes createUser(@AuthenticationPrincipal SecurityUser principal,
+                               @Valid @RequestBody AdminUserCreateRequestDto request,
                                HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
-            return restSuccessHandle.handleSuccess(adminUserService.create(request));
+            return restSuccessHandle.handleSuccess(adminUserService.create(isRoot(principal), request));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }
@@ -78,7 +80,8 @@ public class AdminAccessRest extends AbstractRest {
                                @Valid @RequestBody AdminUserUpdateRequestDto request,
                                HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
-            return restSuccessHandle.handleSuccess(adminUserService.update(principal.getId(), id, request));
+            return restSuccessHandle.handleSuccess(
+                    adminUserService.update(isRoot(principal), principal.getId(), id, request));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }
@@ -89,10 +92,30 @@ public class AdminAccessRest extends AbstractRest {
                                 @Valid @RequestBody AdminUserRolesRequestDto request,
                                 HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
-            return restSuccessHandle.handleSuccess(adminUserService.assignRoles(principal.getId(), id, request));
+            return restSuccessHandle.handleSuccess(
+                    adminUserService.assignRoles(isRoot(principal), principal.getId(), id, request));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }
+    }
+
+    @DeleteMapping(UrlAdminConstant.Access.USERS + "/{id}")
+    public BaseRes deleteUser(@AuthenticationPrincipal SecurityUser principal, @PathVariable Long id,
+                               HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        try {
+            adminUserService.delete(isRoot(principal), principal.getId(), id);
+            return restSuccessHandle.handleSuccess(null);
+        } catch (Exception ex) {
+            return restErrorHandle.handleException(ex, httpRequest, httpResponse);
+        }
+    }
+
+    private static boolean isRoot(SecurityUser principal) {
+        if (principal == null || principal.getAuthorities() == null) {
+            return false;
+        }
+        return principal.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ROOT".equals(a.getAuthority()) || "ROOT".equals(a.getAuthority()));
     }
 
     @GetMapping(UrlAdminConstant.Access.PERMISSION_PAGES)

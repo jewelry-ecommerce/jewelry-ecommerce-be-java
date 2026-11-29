@@ -40,6 +40,12 @@ public class AddressRequestDto {
     @JsonAlias("wardName")
     private String ward;
 
+    /** Mã tỉnh GHN v3 (FE select). */
+    private Long provinceCode;
+
+    /** Mã phường GHN v3 (FE select) — lưu vào {@code district} dạng {@code provinceCode:wardCode}. */
+    private Long wardCode;
+
     @NotBlank
     @Size(max = 255)
     private String addressLine;
@@ -58,8 +64,14 @@ public class AddressRequestDto {
         return joined.isEmpty() ? null : joined;
     }
 
-    /** DB bắt buộc district; FE không có quận/huyện nên mặc định chuỗi rỗng. */
+    /**
+     * DB bắt buộc district. Ưu tiên encode mã tỉnh/phường GHN; không có mã thì giữ district gửi lên
+     * (hoặc rỗng).
+     */
     public String getDistrict() {
+        if (provinceCode != null && wardCode != null && provinceCode > 0 && wardCode > 0) {
+            return provinceCode + ":" + wardCode;
+        }
         return district == null ? "" : district;
     }
 }

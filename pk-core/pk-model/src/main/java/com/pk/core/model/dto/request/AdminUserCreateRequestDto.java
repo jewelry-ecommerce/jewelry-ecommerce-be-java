@@ -11,8 +11,8 @@ import lombok.Setter;
 
 import java.util.List;
 
-/** Admin tạo tài khoản (POST /admin/users): SĐT là định danh đăng nhập, email tuỳ chọn, `roles` thuộc
- * ADMIN | CATALOG_MANAGER | ORDER_MANAGER | CUSTOMER. */
+/** Admin tạo tài khoản (POST /admin/users): SĐT đăng nhập + email bắt buộc; `roles` thuộc
+ * ADMIN | PIM_MANAGER | CMS_MANAGER | PROMOTION_MANAGER | OMS_MANAGER | WMS_MANAGER | CS_MANAGER | CUSTOMER. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -26,6 +26,7 @@ public class AdminUserCreateRequestDto {
     @NotBlank(message = "Số điện thoại không được để trống")
     private String phone;
 
+    @NotBlank(message = "Email không được để trống")
     @Email(message = "Email không hợp lệ")
     @Size(max = 254)
     private String email;
@@ -36,4 +37,7 @@ public class AdminUserCreateRequestDto {
 
     @NotEmpty(message = "Phải gán ít nhất 1 vai trò")
     private List<String> roles;
+
+    /** Active=true / Inactive=false. Null = Active. */
+    private Boolean enabled;
 }

@@ -50,9 +50,33 @@ public class AddressResponseDto extends BaseDto {
         return province;
     }
 
+    public Long getProvinceCode() {
+        return codePart(district, 0);
+    }
+
+    public Long getWardCode() {
+        return codePart(district, 1);
+    }
+
     @JsonProperty("isDefault")
     public boolean getIsDefaultFlag() {
         return isDefault;
+    }
+
+    private static Long codePart(String district, int index) {
+        if (district == null || !district.contains(":")) {
+            return null;
+        }
+        String[] parts = district.trim().split(":", 2);
+        if (parts.length <= index) {
+            return null;
+        }
+        try {
+            long value = Long.parseLong(parts[index].trim());
+            return value > 0 ? value : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     /** Họ + đệm của tên đầy đủ (FE hiển thị "lastName firstName"); tên đơn thì để rỗng. */

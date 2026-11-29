@@ -33,15 +33,32 @@ public class GhnRest extends AbstractRest {
     public BaseRes fee(@RequestBody(required = false) Map<String, Object> body,
                        HttpServletRequest rq, HttpServletResponse rs) {
         try {
-            Integer district = body == null || body.get("toDistrictId") == null ? null
-                    : Integer.valueOf(String.valueOf(body.get("toDistrictId")));
-            String ward = body == null || body.get("toWardCode") == null ? null : String.valueOf(body.get("toWardCode"));
+            Long wardId = firstLong(body, "toWardIdV2", "toWardCode", "wardCode");
+            String address = body == null || body.get("toAddress") == null ? null : String.valueOf(body.get("toAddress"));
             Integer weight = body == null || body.get("weightGrams") == null ? null
                     : Integer.valueOf(String.valueOf(body.get("weightGrams")));
-            return restSuccessHandle.handleSuccess(shipping.quoteFee(district, ward, weight));
+            return restSuccessHandle.handleSuccess(shipping.quoteFee(wardId, address, weight));
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, rq, rs);
         }
+    }
+
+    private static Long firstLong(Map<String, Object> body, String... keys) {
+        if (body == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object raw = body.get(key);
+            if (raw == null) {
+                continue;
+            }
+            try {
+                return Long.valueOf(String.valueOf(raw).trim());
+            } catch (NumberFormatException ignored) {
+                // try next key
+            }
+        }
+        return null;
     }
 
     @PostMapping(UrlConstant.Ghn.WEBHOOK)

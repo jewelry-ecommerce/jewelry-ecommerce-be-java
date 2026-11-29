@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** FE v7: sửa đơn admin song song với huỷ/sửa khác; ORDER_MANAGER tra khách theo SĐT; xoá placement đang được CMS dùng. */
+/** FE v7: sửa đơn admin song song với huỷ/sửa khác; OMS_MANAGER tra khách theo SĐT; xoá placement đang được CMS dùng. */
 class OmsAdminHardeningIT extends IntegrationTestBase {
 
     private static final String V1 = UrlConstant.Common.API + UrlConstant.Common.VERSION;
@@ -152,7 +152,8 @@ class OmsAdminHardeningIT extends IntegrationTestBase {
         admin = bearer(adminAccessToken());
         String staffPhone = uniquePhone();
         mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Access.USERS), Map.of("fullName", "Nhân viên đơn", "phone", staffPhone,
-                "password", PASSWORD, "roles", List.of("ORDER_MANAGER"))).header("Authorization", admin)).andExpect(status().isOk());
+                "email", staffPhone + "@staff.test", "password", PASSWORD, "roles", List.of("OMS_MANAGER")))
+                .header("Authorization", admin)).andExpect(status().isOk());
         String staff = bearer(body(postJson("/api/v1/auth/login", Map.of("phone", staffPhone, "password", PASSWORD))).get("accessToken").asText());
         String customerPhone = uniquePhone();
         registerCustomer(customerPhone);
@@ -162,7 +163,7 @@ class OmsAdminHardeningIT extends IntegrationTestBase {
         assertEquals(customerPhone, found.get("phone").asText());
         mvc.perform(get(ORDERS + "/customer-audience/by-phone").param("phone", "0900000000")
                 .header("Authorization", staff)).andExpect(status().isNotFound());
-        // đường dẫn promotions vẫn chỉ cho ADMIN/CATALOG_MANAGER
+        // đường dẫn promotions chỉ ADMIN / PROMOTION_MANAGER
         mvc.perform(get(V1 + UrlAdminConstant.Promotion.CUSTOMER_BY_PHONE).param("phone", customerPhone)
                 .header("Authorization", staff)).andExpect(status().isForbidden());
         mvc.perform(get(ORDERS + "/customer-audience/by-phone").param("phone", customerPhone)).andExpect(status().isUnauthorized());

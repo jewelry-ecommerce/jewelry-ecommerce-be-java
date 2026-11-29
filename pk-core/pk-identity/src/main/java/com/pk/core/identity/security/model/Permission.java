@@ -19,6 +19,10 @@ public enum Permission {
     public static Set<Permission> forRole(String role) {
         return switch (role) {
             case "ROOT", "ADMIN" -> EnumSet.allOf(Permission.class);
+            case "PIM_MANAGER" -> EnumSet.of(PRODUCT_READ, PRODUCT_WRITE);
+            case "CMS_MANAGER", "PROMOTION_MANAGER" -> EnumSet.of(PRODUCT_READ);
+            case "OMS_MANAGER", "CS_MANAGER" -> EnumSet.of(PRODUCT_READ, ORDER_MANAGE);
+            case "WMS_MANAGER" -> EnumSet.of(PRODUCT_READ, INVENTORY_MANAGE);
             case "CATALOG_MANAGER" -> EnumSet.of(PRODUCT_READ, PRODUCT_WRITE, INVENTORY_MANAGE);
             case "ORDER_MANAGER" -> EnumSet.of(PRODUCT_READ, ORDER_MANAGE);
             case "CUSTOMER" -> EnumSet.of(PRODUCT_READ, ORDER_READ_OWN);

@@ -40,6 +40,12 @@ public class GuestOrderRequestDto {
     @Size(max = 100)
     private String ward;
 
+    /** Mã tỉnh GHN v3 từ FE select. */
+    private Long provinceCode;
+
+    /** Mã phường GHN v3 từ FE select. */
+    private Long wardCode;
+
     @NotBlank
     @Size(max = 255)
     private String addressLine;
@@ -63,6 +69,9 @@ public class GuestOrderRequestDto {
     private List<OrderItemRequestDto> items;
 
     public String getDistrict() {
+        if (provinceCode != null && wardCode != null && provinceCode > 0 && wardCode > 0) {
+            return provinceCode + ":" + wardCode;
+        }
         return district == null ? "" : district;
     }
 

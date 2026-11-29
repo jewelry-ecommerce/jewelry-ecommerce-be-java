@@ -26,6 +26,12 @@ public class GhnProperties {
     private int fromDistrictId = 1442;
     private String fromWardCode = "21211";
     /**
+     * Đích giao fallback khi đơn chỉ có tên tỉnh/phường (không có mã GHN).
+     * Mặc định = kho lấy hàng — đủ demo staging.
+     */
+    private int fallbackToDistrictId = 1442;
+    private String fallbackToWardCode = "21211";
+    /**
      * Secret verify webhook GHN (header {@code Token} hoặc {@code X-Ghn-Webhook-Token}).
      * Để trống = không verify (chỉ dùng staging/demo).
      */

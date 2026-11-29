@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -26,16 +27,39 @@ public class GhnClient {
         this.ghnRestClient = ghnRestClient;
     }
 
-    public long calculateFee(int toDistrictId, String toWardCode, int weightGrams) {
+    public List<Map<String, Object>> listProvinces(String search) {
+        if (!properties.ready()) {
+            return GhnMasterDataParser.provinces(mockProvinces(), search);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("offset", 0);
+        body.put("limit", 100);
+        return GhnMasterDataParser.provinces(post("/shiip/public-api/v3/master-data/province/all", body), search);
+    }
+
+    public List<Map<String, Object>> listWards(long provinceId, String search) {
+        if (!properties.ready()) {
+            return GhnMasterDataParser.wards(mockWards(provinceId), search);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("province_id", provinceId);
+        body.put("offset", 0);
+        body.put("limit", 500);
+        return GhnMasterDataParser.wards(
+                post("/shiip/public-api/v3/master-data/ward/all-by-province-id", body), search);
+    }
+
+    public long calculateFee(long toWardIdV2, String toAddress, int weightGrams) {
         if (!properties.ready()) {
             return 0L;
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("from_district_id", properties.getFromDistrictId());
-        body.put("from_ward_code", properties.getFromWardCode());
+        body.put("shop_id", properties.getShopId());
         body.put("service_type_id", properties.getServiceTypeId());
-        body.put("to_district_id", toDistrictId);
-        body.put("to_ward_code", toWardCode);
+        body.put("is_new_from_address", true);
+        body.put("is_new_to_address", true);
+        body.put("to_ward_id_v2", toWardIdV2);
+        body.put("to_address_v2", toAddress == null || toAddress.isBlank() ? "Nhà" : toAddress);
         body.put("weight", weightGrams > 0 ? weightGrams : properties.getDefaultWeightGrams());
         body.put("length", properties.getDefaultLengthCm());
         body.put("width", properties.getDefaultWidthCm());
@@ -45,8 +69,8 @@ public class GhnClient {
     }
 
     public Map<String, Object> createShippingOrder(String clientOrderCode, String toName, String toPhone,
-                                                   String toAddress, int toDistrictId, String toWardCode,
-                                                   long codAmount) {
+                                                   String toAddress, String toProvinceName, String toWardName,
+                                                   long toWardIdV2, long codAmount) {
         if (!properties.ready()) {
             Map<String, Object> mock = new LinkedHashMap<>();
             mock.put("order_code", "MOCK-" + clientOrderCode);
@@ -61,8 +85,11 @@ public class GhnClient {
         body.put("to_name", toName);
         body.put("to_phone", toPhone);
         body.put("to_address", toAddress);
-        body.put("to_ward_code", toWardCode);
-        body.put("to_district_id", toDistrictId);
+        body.put("to_province_name", toProvinceName);
+        body.put("to_ward_name", toWardName);
+        body.put("to_ward_id_v2", toWardIdV2);
+        body.put("to_address_v2", toAddress);
+        body.put("is_new_to_address", true);
         body.put("cod_amount", Math.max(codAmount, 0));
         body.put("weight", properties.getDefaultWeightGrams());
         body.put("length", properties.getDefaultLengthCm());
@@ -128,11 +155,36 @@ public class GhnClient {
                     .body(JsonNode.class);
             if (root == null || root.path("code").asInt(-1) != 200) {
                 String message = root == null ? "GHN không phản hồi" : root.path("message").asText("GHN lỗi");
-                throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, message);
+                throw BusinessException.badRequest(ErrorCode.GHN_API_FAILED, message);
             }
             return root.path("data");
         } catch (RestClientException ex) {
-            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Không gọi được GHN: " + ex.getMessage());
+            throw BusinessException.badRequest(ErrorCode.GHN_API_FAILED, "Không gọi được GHN: " + ex.getMessage());
         }
+    }
+
+    private static JsonNode mockProvinces() {
+        return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
+                .add(objectNode("ProvinceID", 202, "ProvinceName", "Hồ Chí Minh"))
+                .add(objectNode("ProvinceID", 201, "ProvinceName", "Hà Nội"));
+    }
+
+    private static JsonNode mockWards(long provinceId) {
+        var array = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode();
+        if (provinceId == 202) {
+            array.add(objectNode("_id", 1_003_580, "WardName", "Phường Bến Nghé"));
+            array.add(objectNode("_id", 1_003_581, "WardName", "Phường Đa Kao"));
+        } else {
+            array.add(objectNode("_id", 1_000_001, "WardName", "Phường Phúc Xá"));
+        }
+        return array;
+    }
+
+    private static com.fasterxml.jackson.databind.node.ObjectNode objectNode(
+            String k1, long v1, String k2, String v2) {
+        var node = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        node.put(k1, v1);
+        node.put(k2, v2);
+        return node;
     }
 }

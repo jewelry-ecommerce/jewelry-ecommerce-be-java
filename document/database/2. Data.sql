@@ -11,8 +11,9 @@
 --   0912345678  Nguyễn Thị Lan (CUSTOMER)
 --   0923456789  Trần Văn Minh  (CUSTOMER)
 --   0934567890  Phạm Thị Hoa   (CUSTOMER)
---   0945678901  Nhân viên sản phẩm (CATALOG_MANAGER) - sản phẩm/khuyến mãi/CMS/banner/badge
---   0956789012  Nhân viên đơn hàng (ORDER_MANAGER)   - đơn hàng/kho/khách hàng/yêu cầu khách
+--   0945678901  Nhân viên PIM (PIM_MANAGER)           - sản phẩm / danh mục / thuộc tính
+--   0956789012  Nhân viên OMS (OMS_MANAGER)           - đơn hàng / đổi trả / khách hàng
+--   (CMS / Promotion / WMS / CS tạo qua màn Phân quyền — vai trò riêng từng domain)
 -- Mật khẩu đăng nhập demo cho TẤT CẢ user bên dưới: Test@1234
 -- (password_hash là BCrypt thật, strength 10, khớp đúng BCryptPasswordEncoder() mặc định mà
 -- SecurityConfig của project đang dùng - nghĩa là có thể đăng nhập thật bằng các tài khoản này).
@@ -24,7 +25,11 @@ BEGIN;
 
 -- ===================== IDENTITY =====================
 -- ADMIN/CUSTOMER đã được migration V1 chèn sẵn trong "1. Table.sql" -> ON CONFLICT để chạy được ở cả 2 trường hợp.
-INSERT INTO roles (name) VALUES ('ADMIN'), ('CUSTOMER'), ('CATALOG_MANAGER'), ('ORDER_MANAGER')
+INSERT INTO roles (name) VALUES
+    ('ADMIN'), ('CUSTOMER'),
+    ('PIM_MANAGER'), ('CMS_MANAGER'), ('PROMOTION_MANAGER'),
+    ('OMS_MANAGER'), ('WMS_MANAGER'), ('CS_MANAGER'),
+    ('CATALOG_MANAGER'), ('ORDER_MANAGER')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO users (phone, email, password_hash, full_name, enabled) VALUES
@@ -32,17 +37,17 @@ INSERT INTO users (phone, email, password_hash, full_name, enabled) VALUES
     ('0912345678', 'lan.nguyen@gmail.com', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Nguyễn Thị Lan', TRUE),
     ('0923456789', 'minh.tran@gmail.com', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Trần Văn Minh', TRUE),
     ('0934567890', 'hoa.pham@gmail.com', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Phạm Thị Hoa', TRUE),
-    ('0945678901', 'catalog@pkjewelry.vn', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Nhân viên sản phẩm', TRUE),
-    ('0956789012', 'orders@pkjewelry.vn', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Nhân viên đơn hàng', TRUE);
+    ('0945678901', 'catalog@pkjewelry.vn', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Nhân viên PIM', TRUE),
+    ('0956789012', 'orders@pkjewelry.vn', '$2b$10$vvpsrB3Gg5cI73JTIzUQve.gR3tWn0KoBOabK8UKCXEpwtj0p6M.2', 'Nhân viên OMS', TRUE);
 
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'admin@pkjewelry.vn' AND r.name = 'ADMIN';
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id, r.id FROM users u, roles r WHERE u.email IN ('lan.nguyen@gmail.com','minh.tran@gmail.com','hoa.pham@gmail.com') AND r.name = 'CUSTOMER';
 INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'catalog@pkjewelry.vn' AND r.name = 'CATALOG_MANAGER';
+SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'catalog@pkjewelry.vn' AND r.name = 'PIM_MANAGER';
 INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'orders@pkjewelry.vn' AND r.name = 'ORDER_MANAGER';
+SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'orders@pkjewelry.vn' AND r.name = 'OMS_MANAGER';
 
 -- ===================== ĐỊA CHỈ GIAO HÀNG =====================
 INSERT INTO customer_addresses (user_id, recipient_name, phone, province, district, ward, address_line, is_default)

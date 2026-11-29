@@ -119,7 +119,31 @@ public class OrderResponseDto extends UpdateDto {
         m.put("addressLine", shipAddressLine);
         m.put("wardName", shipWard);
         m.put("provinceName", shipProvince);
+        Long provinceCode = locationCodePart(shipDistrict, 0);
+        Long wardCode = locationCodePart(shipDistrict, 1);
+        if (provinceCode != null) {
+            m.put("provinceCode", provinceCode);
+        }
+        if (wardCode != null) {
+            m.put("wardCode", wardCode);
+        }
         return m;
+    }
+
+    private static Long locationCodePart(String district, int index) {
+        if (district == null || !district.contains(":")) {
+            return null;
+        }
+        String[] parts = district.trim().split(":", 2);
+        if (parts.length <= index) {
+            return null;
+        }
+        try {
+            long value = Long.parseLong(parts[index].trim());
+            return value > 0 ? value : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     public List<Map<String, Object>> getStatusHistory() {

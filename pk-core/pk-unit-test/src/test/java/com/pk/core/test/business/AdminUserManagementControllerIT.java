@@ -28,7 +28,7 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
 
     private JsonNode createStaff(String phone, String role) throws Exception {
         return body(mvc.perform(jsonRequest(post(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS), Map.of("fullName", "Nhân viên",
-                        "phone", phone, "password", PASSWORD, "roles", List.of(role)))
+                        "phone", phone, "email", phone + "@staff.test", "password", PASSWORD, "roles", List.of(role)))
                         .header("Authorization", adminAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.phone").value(phone))
@@ -46,7 +46,7 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
                 .andExpect(status().isForbidden());
 
         String phone = uniquePhone();
-        createStaff(phone, "ORDER_MANAGER");
+        createStaff(phone, "OMS_MANAGER");
         mvc.perform(get(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS).header("Authorization", bearer(login(phone))))
                 .andExpect(status().isForbidden());
     }
@@ -54,17 +54,18 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
     @Test
     void createValidatesPhoneRoleAndDuplicates() throws Exception {
         String phone = uniquePhone();
-        createStaff(phone, "CATALOG_MANAGER");
+        createStaff(phone, "PIM_MANAGER");
 
         mvc.perform(jsonRequest(post(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS), Map.of("fullName", "Trùng", "phone", phone,
-                        "password", PASSWORD, "roles", List.of("ADMIN"))).header("Authorization", adminAuth()))
+                        "email", phone + "-dup@staff.test", "password", PASSWORD, "roles", List.of("ADMIN"))).header("Authorization", adminAuth()))
                 .andExpect(status().isConflict());
+        String badRolePhone = uniquePhone();
         mvc.perform(jsonRequest(post(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS), Map.of("fullName", "Sai vai trò",
-                        "phone", uniquePhone(), "password", PASSWORD, "roles", List.of("SUPERMAN")))
+                        "phone", badRolePhone, "email", badRolePhone + "@staff.test", "password", PASSWORD, "roles", List.of("SUPERMAN")))
                         .header("Authorization", adminAuth()))
                 .andExpect(status().isBadRequest());
         mvc.perform(jsonRequest(post(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS), Map.of("fullName", "Sai SĐT",
-                        "phone", "12345", "password", PASSWORD, "roles", List.of("ADMIN")))
+                        "phone", "12345", "email", "bad-phone@staff.test", "password", PASSWORD, "roles", List.of("ADMIN")))
                         .header("Authorization", adminAuth()))
                 .andExpect(status().isBadRequest());
     }
@@ -72,13 +73,13 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
     @Test
     void staffRolesOnlyReachTheirOwnAdminGroups() throws Exception {
         String orderPhone = uniquePhone();
-        createStaff(orderPhone, "ORDER_MANAGER");
+        createStaff(orderPhone, "OMS_MANAGER");
         String orderToken = bearer(login(orderPhone));
         mvc.perform(get(ORDERS).header("Authorization", orderToken)).andExpect(status().isOk());
         mvc.perform(get(CATALOG).header("Authorization", orderToken)).andExpect(status().isForbidden());
 
         String catalogPhone = uniquePhone();
-        createStaff(catalogPhone, "CATALOG_MANAGER");
+        createStaff(catalogPhone, "PIM_MANAGER");
         String catalogToken = bearer(login(catalogPhone));
         mvc.perform(get(CATALOG).header("Authorization", catalogToken)).andExpect(status().isOk());
         mvc.perform(get(ORDERS).header("Authorization", catalogToken)).andExpect(status().isForbidden());
@@ -95,16 +96,16 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
     @Test
     void assignRolesReplacesRolesAndRevokesRefreshTokens() throws Exception {
         String phone = uniquePhone();
-        JsonNode created = createStaff(phone, "ORDER_MANAGER");
+        JsonNode created = createStaff(phone, "OMS_MANAGER");
         long id = created.get("id").asLong();
         String refresh = body(postJson("/api/v1/auth/login", Map.of("phone", phone, "password", PASSWORD)))
                 .get("refreshToken").asText();
 
         mvc.perform(jsonRequest(put(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + id + "/roles"),
-                        Map.of("roles", List.of("CATALOG_MANAGER"))).header("Authorization", adminAuth()))
+                        Map.of("roles", List.of("PIM_MANAGER"))).header("Authorization", adminAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles.length()").value(1))
-                .andExpect(jsonPath("$.data.roles[0]").value("CATALOG_MANAGER"));
+                .andExpect(jsonPath("$.data.roles[0]").value("PIM_MANAGER"));
 
         postJson("/api/v1/auth/refresh", Map.of("refreshToken", refresh)).andExpect(status().isUnauthorized());
         mvc.perform(get(CATALOG).header("Authorization", bearer(login(phone)))).andExpect(status().isOk());
@@ -113,7 +114,7 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
     @Test
     void lockedAccountCannotLoginAndAdminCannotLockSelf() throws Exception {
         String phone = uniquePhone();
-        long id = createStaff(phone, "ORDER_MANAGER").get("id").asLong();
+        long id = createStaff(phone, "OMS_MANAGER").get("id").asLong();
 
         mvc.perform(jsonRequest(patch(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + id), Map.of("enabled", false,
                         "fullName", "Đã khoá")).header("Authorization", adminAuth()))
@@ -136,9 +137,9 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
 
     @Test
     void rolesListShowsPermissions() throws Exception {
-        createStaff(uniquePhone(), "ORDER_MANAGER");
+        createStaff(uniquePhone(), "OMS_MANAGER");
         mvc.perform(get(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.ROLES).header("Authorization", adminAuth()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[?(@.name=='ORDER_MANAGER')].permissions[0]").exists());
+                .andExpect(jsonPath("$.data[?(@.name=='OMS_MANAGER')].permissions[0]").exists());
     }
 }

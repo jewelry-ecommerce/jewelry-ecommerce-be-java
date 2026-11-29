@@ -86,6 +86,17 @@ public class UrlConstant {
         public final String WEBHOOK = BASE + "/webhook";
     }
 
+    /**
+     * LocationRest — tỉnh/phường GHN v3 (proxy master-data), shape giống IAM
+     * {@code /iam/location/provinces}.
+     */
+    @UtilityClass
+    public static class Location {
+        public final String BASE = Storefront.BASE + "/location";
+        public final String PROVINCES = BASE + "/provinces";
+        /** PROVINCES + "/{provinceCode}/wards". */
+    }
+
     /** CheckoutRest (pk-api) - xem trước giá đơn hàng, không cần đăng nhập (dựa cart context gửi
      * kèm, giống OrderRest.create). */
     @UtilityClass

@@ -43,7 +43,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Transactional
     @Override
-    public AdminUserResponseDto create(AdminUserCreateRequestDto req) {
+    public AdminUserResponseDto create(boolean actorRoot, AdminUserCreateRequestDto req) {
         String phone = PhoneUtil.normalize(req.getPhone());
         if (!PhoneUtil.isValid(phone)) {
             throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Số điện thoại không hợp lệ", req.getPhone());
@@ -52,13 +52,17 @@ public class AdminUserServiceImpl implements AdminUserService {
             throw BusinessException.conflict(ErrorCode.PHONE_TAKEN, "Số điện thoại đã được đăng ký");
         }
         String email = normalizeEmail(req.getEmail());
-        if (email != null && users.countByEmail(email) > 0) {
+        if (email == null) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Email không được để trống");
+        }
+        if (users.countByEmail(email) > 0) {
             throw BusinessException.conflict(ErrorCode.EMAIL_TAKEN, "Email đã được đăng ký");
         }
-        Set<String> roleNames = normalizeRoles(req.getRoles());
+        Set<String> roleNames = normalizeRoles(actorRoot, req.getRoles());
 
         UserEntity user = new UserEntity(phone, passwordEncoder.encode(req.getPassword()), req.getFullName().trim());
         user.setEmail(email);
+        user.setEnabled(req.getEnabled() == null || Boolean.TRUE.equals(req.getEnabled()));
         users.create(user);
         writeRoles(user.getId(), roleNames);
         // Gửi OTP welcome qua mail forward (Resend) — cùng kênh OTP client; không SMS.
@@ -75,8 +79,11 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Transactional
     @Override
-    public AdminUserResponseDto update(Long actorId, Long id, AdminUserUpdateRequestDto req) {
+    public AdminUserResponseDto update(boolean actorRoot, Long actorId, Long id, AdminUserUpdateRequestDto req) {
         UserEntity user = requireUser(id);
+        if (!user.getId().equals(actorId)) {
+            assertCanManageTarget(actorRoot, actorId, user);
+        }
         if (req.getFullName() != null) {
             if (req.getFullName().isBlank()) {
                 throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Họ tên không được để trống");
@@ -111,9 +118,10 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Transactional
     @Override
-    public AdminUserResponseDto assignRoles(Long actorId, Long id, AdminUserRolesRequestDto req) {
+    public AdminUserResponseDto assignRoles(boolean actorRoot, Long actorId, Long id, AdminUserRolesRequestDto req) {
         UserEntity user = requireUser(id);
-        Set<String> roleNames = normalizeRoles(req.getRoles());
+        assertCanManageTarget(actorRoot, actorId, user);
+        Set<String> roleNames = normalizeRoles(actorRoot, req.getRoles());
         if (user.getId().equals(actorId) && !roleNames.contains(RoleEntity.ADMIN)) {
             throw BusinessException.conflict(ErrorCode.DATA_CONFLICT, "Không thể tự gỡ vai trò ADMIN của chính mình");
         }
@@ -121,6 +129,23 @@ public class AdminUserServiceImpl implements AdminUserService {
         writeRoles(user.getId(), roleNames);
         refreshTokens.revokeAllForUser(user.getId());
         return toDto(user);
+    }
+
+    @Transactional
+    @Override
+    public void delete(boolean actorRoot, Long actorId, Long id) {
+        UserEntity user = requireUser(id);
+        if (user.getId().equals(actorId)) {
+            throw BusinessException.conflict(ErrorCode.DATA_CONFLICT, "Không thể tự xoá tài khoản của chính mình");
+        }
+        assertCanManageTarget(actorRoot, actorId, user);
+        user.setDeletedDate(new java.util.Date());
+        user.setDeletedId(actorId);
+        user.setEnabled(false);
+        user.touch();
+        users.update(user);
+        users.removeAllRoles(user.getId());
+        refreshTokens.revokeAllForUser(user.getId());
     }
 
     @Transactional(readOnly = true)
@@ -151,15 +176,35 @@ public class AdminUserServiceImpl implements AdminUserService {
         return AdminUserResponseDto.from(user, names);
     }
 
-    private static Set<String> normalizeRoles(List<String> raw) {
+    private void assertCanManageTarget(boolean actorRoot, Long actorId, UserEntity target) {
+        List<String> targetRoles = roles.findByUserId(target.getId()).stream().map(RoleEntity::getName).toList();
+        if (targetRoles.contains(RoleEntity.ROOT)) {
+            throw BusinessException.forbidden(ErrorCode.FORBIDDEN, "Không được quản lý tài khoản ROOT");
+        }
+        if (!actorRoot && targetRoles.contains(RoleEntity.ADMIN)) {
+            throw BusinessException.forbidden(ErrorCode.FORBIDDEN, "Chỉ ROOT mới quản lý được tài khoản ADMIN");
+        }
+        if (actorId != null && actorId.equals(target.getId()) && targetRoles.contains(RoleEntity.ADMIN) && !actorRoot) {
+            throw BusinessException.forbidden(ErrorCode.FORBIDDEN, "Không đủ quyền quản lý tài khoản này");
+        }
+    }
+
+    private static Set<String> normalizeRoles(boolean actorRoot, List<String> raw) {
+        Set<String> allowed = actorRoot ? RoleEntity.ASSIGNABLE_ROLES : RoleEntity.ASSIGNABLE_BY_ADMIN;
         Set<String> names = new LinkedHashSet<>();
-        for (String r : raw) {
+        for (String r : raw == null ? List.<String>of() : raw) {
             String name = r == null ? "" : r.trim().toUpperCase(Locale.ROOT);
-            if (!RoleEntity.ASSIGNABLE_ROLES.contains(name)) {
+            if (!allowed.contains(name)) {
                 throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
-                        "Vai trò không hợp lệ: " + r + " (cho phép: " + new java.util.TreeSet<>(RoleEntity.ASSIGNABLE_ROLES) + ")", r);
+                        actorRoot
+                                ? "Vai trò không hợp lệ: " + r
+                                : "Chỉ ROOT mới gán được ADMIN. ADMIN chỉ gán module: " + new java.util.TreeSet<>(RoleEntity.DOMAIN_ROLES),
+                        r);
             }
             names.add(name);
+        }
+        if (names.isEmpty()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Phải gán ít nhất 1 quyền/module");
         }
         return names;
     }

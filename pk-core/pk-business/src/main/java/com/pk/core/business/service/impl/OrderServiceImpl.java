@@ -20,6 +20,7 @@ import com.pk.core.business.repository.ProductRepo;
 import com.pk.core.business.repository.ProductSkuRepo;
 import com.pk.core.business.payment.PayosProperties;
 import com.pk.core.business.shipping.GhnStatusMapper;
+import com.pk.core.business.shipping.LocationCodeCodec;
 import com.pk.core.business.service.GhnShippingService;
 import com.pk.core.business.service.OrderService;
 import com.pk.core.business.service.PromotionPricingService;
@@ -781,6 +782,14 @@ public class OrderServiceImpl implements OrderService {
 
     private static final Set<String> ADMIN_EDITABLE = Set.of(OrderEntity.PENDING, OrderEntity.CONFIRMED);
 
+    private static String encodeLocationDistrict(OmsRequestDtos.OrderUpsert req) {
+        String encoded = LocationCodeCodec.encode(req.getProvinceCode(), req.getWardCode());
+        if (!encoded.isBlank()) {
+            return encoded;
+        }
+        return nz(req.getDistrictName(), "-");
+    }
+
     private static String nz(String v, String fallback) {
         return v == null || v.isBlank() ? fallback : v.trim();
     }
@@ -1002,7 +1011,7 @@ public class OrderServiceImpl implements OrderService {
         ship.setRecipientName(name.isEmpty() ? phone : name);
         ship.setPhone(phone);
         ship.setProvince(nz(req.getProvinceName(), "-"));
-        ship.setDistrict(nz(req.getDistrictName(), "-"));
+        ship.setDistrict(encodeLocationDistrict(req));
         ship.setWard(nz(req.getWardName(), "-"));
         ship.setAddressLine(req.getAddressLine().trim());
         List<OrderItemRequestDto> items = new ArrayList<>();
@@ -1039,7 +1048,10 @@ public class OrderServiceImpl implements OrderService {
         if (req.getProvinceName() != null && !req.getProvinceName().isBlank()) {
             order.setShipProvince(req.getProvinceName().trim());
         }
-        if (req.getDistrictName() != null && !req.getDistrictName().isBlank()) {
+        String encodedDistrict = encodeLocationDistrict(req);
+        if (!encodedDistrict.isBlank() && !"-".equals(encodedDistrict)) {
+            order.setShipDistrict(encodedDistrict);
+        } else if (req.getDistrictName() != null && !req.getDistrictName().isBlank()) {
             order.setShipDistrict(req.getDistrictName().trim());
         }
         if (req.getWardName() != null && !req.getWardName().isBlank()) {
