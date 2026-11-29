@@ -58,7 +58,8 @@ Deploy lại BE. Không commit token vào git.
 
 1. Client đặt đơn (COD hoặc PayOS).
 2. Admin: Chờ xác nhận → Đã xác nhận → **Đang giao**.
-3. BE gọi GHN tạo vận đơn → `trackingCode` hiện trên chi tiết đơn.
+3. BE gọi GHN tạo vận đơn (`is_new_to_address` + tên tỉnh/phường + `content`/`items`) → `trackingCode` hiện trên chi tiết đơn.
+   - Nếu lỗi: response phải hiện message GHN thật (không còn `GHN: {0}`).
 4. Vào portal GHN staging → thấy đơn/mã vận đơn tương ứng.
 5. Đổi / chờ status trên portal → webhook cập nhật admin **hoặc** bấm icon **Đồng bộ vận đơn**.
 

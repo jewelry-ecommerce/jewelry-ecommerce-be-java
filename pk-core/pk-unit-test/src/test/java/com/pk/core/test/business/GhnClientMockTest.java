@@ -33,7 +33,8 @@ class GhnClientMockTest {
 
         List<Map<String, Object>> provinces = client.listProvinces(null);
         assertFalse(provinces.isEmpty());
-        List<Map<String, Object>> wards = client.listWards(202L, null);
+        assertEquals(1_000_001L, ((Number) provinces.get(0).get("code")).longValue());
+        List<Map<String, Object>> wards = client.listWards(1_000_001L, null);
         assertFalse(wards.isEmpty());
     }
 }

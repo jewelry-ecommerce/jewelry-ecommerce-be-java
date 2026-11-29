@@ -22,6 +22,9 @@ public class GhnProperties {
     private int defaultLengthCm = 20;
     private int defaultWidthCm = 15;
     private int defaultHeightCm = 10;
+    /** Mô tả hàng gửi GHN (bắt buộc khi không gửi items chi tiết). */
+    private String defaultParcelContent = "Trang sức / phụ kiện";
+    private String defaultItemName = "Trang sức";
     /** Mã quận/huyện kho lấy hàng (staging). */
     private int fromDistrictId = 1442;
     private String fromWardCode = "21211";

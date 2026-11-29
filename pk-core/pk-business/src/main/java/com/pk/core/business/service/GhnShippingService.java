@@ -62,8 +62,8 @@ public class GhnShippingService {
         String wardName = order.getShipWard() == null ? "" : order.getShipWard().trim();
         Long wardId = LocationCodeCodec.wardCode(order.getShipDistrict());
         if (wardId == null || wardId <= 0 || provinceName.isBlank() || wardName.isBlank() || address.isBlank()) {
-            throw BusinessException.badRequest(ErrorCode.GHN_API_FAILED,
-                    "Đơn thiếu địa chỉ GHN (tỉnh/phường chọn từ danh mục + số nhà). Sửa địa chỉ rồi thử lại.");
+            String detail = "Đơn thiếu địa chỉ GHN (tỉnh/phường chọn từ danh mục + số nhà). Sửa địa chỉ rồi thử lại.";
+            throw BusinessException.badRequest(ErrorCode.GHN_API_FAILED, "GHN: " + detail, detail);
         }
         long cod = "COD".equalsIgnoreCase(order.getPaymentMethod()) && order.getGrandTotal() != null
                 ? order.getGrandTotal().longValue() : 0L;

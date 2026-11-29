@@ -31,6 +31,8 @@ app:
     default-length-cm: ${GHN_DEFAULT_LENGTH_CM:20}
     default-width-cm: ${GHN_DEFAULT_WIDTH_CM:15}
     default-height-cm: ${GHN_DEFAULT_HEIGHT_CM:10}
+    default-parcel-content: ${GHN_DEFAULT_PARCEL_CONTENT:Trang sức / phụ kiện}
+    default-item-name: ${GHN_DEFAULT_ITEM_NAME:Trang sức}
     from-district-id: ${GHN_FROM_DISTRICT_ID:1442}
     from-ward-code: ${GHN_FROM_WARD_CODE:21211}
     fallback-to-district-id: ${GHN_FALLBACK_TO_DISTRICT_ID:${GHN_FROM_DISTRICT_ID:1442}}
