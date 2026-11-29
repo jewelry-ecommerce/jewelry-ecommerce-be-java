@@ -35,6 +35,11 @@ app:
     default-item-name: ${GHN_DEFAULT_ITEM_NAME:Trang sức}
     from-district-id: ${GHN_FROM_DISTRICT_ID:1442}
     from-ward-code: ${GHN_FROM_WARD_CODE:21211}
+    from-name: ${GHN_FROM_NAME:IUH Jewelry Shop}
+    from-phone: ${GHN_FROM_PHONE:0796406514}
+    from-address: ${GHN_FROM_ADDRESS:12 Nguyễn Văn Bảo}
+    from-province-name: ${GHN_FROM_PROVINCE_NAME:Hồ Chí Minh}
+    from-ward-name: ${GHN_FROM_WARD_NAME:Phường Hạnh Thông}
     fallback-to-district-id: ${GHN_FALLBACK_TO_DISTRICT_ID:${GHN_FROM_DISTRICT_ID:1442}}
     fallback-to-ward-code: ${GHN_FALLBACK_TO_WARD_CODE:${GHN_FROM_WARD_CODE:21211}}
     webhook-token: ${GHN_WEBHOOK_TOKEN:}

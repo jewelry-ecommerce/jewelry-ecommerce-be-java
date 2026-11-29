@@ -25,15 +25,27 @@ public class GhnProperties {
     /** Mô tả hàng gửi GHN (bắt buộc khi không gửi items chi tiết). */
     private String defaultParcelContent = "Trang sức / phụ kiện";
     private String defaultItemName = "Trang sức";
-    /** Mã quận/huyện kho lấy hàng (staging). */
+    /** Mã quận/huyện kho lấy hàng (legacy 3 cấp — chỉ dùng fallback cũ). */
     private int fromDistrictId = 1442;
     private String fromWardCode = "21211";
+    /** Kho lấy hàng mặc định = IUH (12 Nguyễn Văn Bảo, Gò Vấp → Phường Hạnh Thông). */
+    private String fromName = "IUH Jewelry Shop";
+    private String fromPhone = "0796406514";
+    private String fromAddress = "12 Nguyễn Văn Bảo";
+    private String fromProvinceName = "Hồ Chí Minh";
+    private String fromWardName = "Phường Hạnh Thông";
     /**
      * Đích giao fallback khi đơn chỉ có tên tỉnh/phường (không có mã GHN).
      * Mặc định = kho lấy hàng — đủ demo staging.
      */
     private int fallbackToDistrictId = 1442;
     private String fallbackToWardCode = "21211";
+
+    public boolean hasNewFromAddress() {
+        return fromProvinceName != null && !fromProvinceName.isBlank()
+                && fromWardName != null && !fromWardName.isBlank()
+                && fromAddress != null && !fromAddress.isBlank();
+    }
     /**
      * Secret verify webhook GHN (header {@code Token} hoặc {@code X-Ghn-Webhook-Token}).
      * Để trống = không verify (chỉ dùng staging/demo).

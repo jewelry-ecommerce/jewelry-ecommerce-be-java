@@ -97,6 +97,7 @@ public class GhnClient {
         body.put("payment_type_id", 1);
         body.put("required_note", "CHOXEMHANGKHONGTHU");
         body.put("client_order_code", clientOrderCode);
+        putPickupAddress(body);
         body.put("to_name", toName);
         body.put("to_phone", toPhone);
         body.put("to_address", toAddress);
@@ -115,6 +116,25 @@ public class GhnClient {
                 "quantity", 1,
                 "weight", properties.getDefaultWeightGrams())));
         return body;
+    }
+
+    /** Gửi FROM 2 cấp — tránh GHN lấy địa chỉ shop cũ → "Address convert from fail". */
+    private void putPickupAddress(Map<String, Object> body) {
+        if (!properties.hasNewFromAddress()) {
+            return;
+        }
+        body.put("from_name", properties.getFromName());
+        body.put("from_phone", properties.getFromPhone());
+        body.put("from_address", properties.getFromAddress());
+        body.put("from_province_name", properties.getFromProvinceName());
+        body.put("from_ward_name", properties.getFromWardName());
+        body.put("is_new_from_address", true);
+        body.put("return_name", properties.getFromName());
+        body.put("return_phone", properties.getFromPhone());
+        body.put("return_address", properties.getFromAddress());
+        body.put("return_province_name", properties.getFromProvinceName());
+        body.put("return_ward_name", properties.getFromWardName());
+        body.put("is_new_return_address", true);
     }
 
     /** Tra cứu vận đơn theo mã GHN ({@code order_code}). */
