@@ -26,6 +26,7 @@ import com.pk.core.common.exception.ErrorCode;
 import com.pk.core.common.exception.ResourceNotFoundException;
 import com.pk.core.common.util.SlugUtil;
 import com.pk.core.common.web.PageResponse;
+import com.pk.core.model.constant.ProductPricingConstant;
 import com.pk.core.model.dto.request.AdminCreateProductRequestDto;
 import com.pk.core.model.dto.request.AdminProductExtraRequestDto;
 import com.pk.core.model.dto.request.AdminSkuAttributesRequestDto;
@@ -106,7 +107,7 @@ public class ProductServiceImpl implements ProductService {
             throw new ResourceNotFoundException("Sản phẩm", "Product", slug);
         }
         ProductResponseDto dto = toDto(p);
-        // Trang chi tiết storefront: SEO + thông tin bổ sung + đơn vị tính (không có thuế/giá vốn/giá sỉ).
+        // Trang chi tiết storefront: SEO + thông tin bổ sung + đơn vị tính (không có thuế/giá vốn).
         dto.setUnitOfMeasure(p.getUnitOfMeasure());
         dto.setWeightGram(p.getWeightGram());
         dto.setLength(p.getLength());
@@ -623,6 +624,7 @@ public class ProductServiceImpl implements ProductService {
         p.setMaterial(req.getMaterial());
         p.setOccasion(req.getOccasion());
         p.setThumbnailUrl(req.getThumbnailUrl());
+        requireSeoFields(req);
         applyPim(p, req, true);
         applyBrandSeason(p, req);
         validateMixMatch(null, req.getProductMixMatch());
@@ -662,6 +664,7 @@ public class ProductServiceImpl implements ProductService {
                     "Không đổi được mã sản phẩm (hiện là " + p.getCode() + ")", req.getCode());
         }
         validateMixMatch(productId, req.getProductMixMatch());
+        requireSeoFields(req);
         p.setCategoryId(req.getCategoryId());
         p.setName(req.getName().trim());
         p.setShortDescription(req.getShortDescription());
@@ -739,11 +742,10 @@ public class ProductServiceImpl implements ProductService {
         return toAdminDto(p, productSkus.findByProductId(p.getId()));
     }
 
-    /** DTO SKU cho admin: kèm trường chỉ admin thấy (giá vốn, giá sỉ, thuế riêng, kích thước). Storefront KHÔNG dùng hàm này. */
+    /** DTO SKU cho admin: kèm trường chỉ admin thấy (giá vốn, thuế riêng, kích thước). Storefront KHÔNG dùng hàm này. */
     private static ProductSkuResponseDto adminSkuView(ProductSkuEntity sku) {
         ProductSkuResponseDto d = ProductSkuResponseDto.from(sku);
         d.setCostPrice(sku.getCostPrice());
-        d.setB2bWholesalePrice(sku.getB2bWholesalePrice());
         d.setTaxRateOverride(sku.getTaxRateOverride());
         d.setLength(sku.getLength());
         d.setWidth(sku.getWidth());
@@ -874,11 +876,22 @@ public class ProductServiceImpl implements ProductService {
 
     private static void applySkuPim(ProductSkuEntity sku, AdminSkuRequestDto v) {
         sku.setCostPrice(v.getCostPrice());
-        sku.setB2bWholesalePrice(v.getB2bWholesalePrice());
         sku.setTaxRateOverride(v.getTaxRateOverride());
         sku.setLength(v.getLength());
         sku.setWidth(v.getWidth());
         sku.setHeight(v.getHeight());
+    }
+
+    private static void requireSeoFields(AdminProductExtraRequestDto req) {
+        if (req.getMetaTitle() == null || req.getMetaTitle().isBlank()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Tiêu đề SEO không được để trống");
+        }
+        if (req.getMetaDescription() == null || req.getMetaDescription().isBlank()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Mô tả SEO không được để trống");
+        }
+        if (req.getMetaKeywords() == null || req.getMetaKeywords().isBlank()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Từ khóa SEO không được để trống");
+        }
     }
 
     private void saveInfos(Long productId, List<AdminProductExtraRequestDto.Info> infos) {
@@ -986,13 +999,36 @@ public class ProductServiceImpl implements ProductService {
             throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
                     "Không thể publish: sản phẩm chưa có SKU nào (chưa ARCHIVED)");
         }
+        Map<Long, Long> bindingCountBySku = new LinkedHashMap<>();
+        for (SkuAttributeValueEntity row : skuAttributes.findByProductId(productId)) {
+            bindingCountBySku.merge(row.getSkuId(), 1L, Long::sum);
+        }
         for (ProductSkuEntity s : sellable) {
-            if (s.getListPrice() == null || s.getListPrice().signum() <= 0) {
+            assertSkuPublishPrices(s);
+            if (bindingCountBySku.getOrDefault(s.getId(), 0L) < 1L) {
                 throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
-                        "Không thể publish: SKU " + s.getSkuCode() + " chưa có giá niêm yết > 0", s.getSkuCode());
+                        "Không thể publish: SKU " + s.getSkuCode() + " chưa gán thuộc tính", s.getSkuCode());
             }
         }
         return sellable;
+    }
+
+    private static void assertSkuPublishPrices(ProductSkuEntity sku) {
+        BigDecimal list = sku.getListPrice();
+        BigDecimal sale = sku.getSalePrice();
+        if (list == null || sale == null) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
+                    "Không thể publish: SKU " + sku.getSkuCode() + " thiếu giá gạch hoặc giá bán", sku.getSkuCode());
+        }
+        if (list.compareTo(ProductPricingConstant.MIN_AFTER_TAX_PRICE_VND) < 0
+                || sale.compareTo(ProductPricingConstant.MIN_AFTER_TAX_PRICE_VND) < 0) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
+                    "Không thể publish: SKU " + sku.getSkuCode() + " giá phải từ 10.000 trở lên", sku.getSkuCode());
+        }
+        if (list.compareTo(sale) <= 0) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED,
+                    "Không thể publish: SKU " + sku.getSkuCode() + " giá gạch phải lớn hơn giá bán", sku.getSkuCode());
+        }
     }
 
     /** Có yêu cầu duyệt đang PENDING thì sản phẩm bị khoá: sửa/đổi trạng thái phải huỷ hoặc chờ duyệt xong (409). */

@@ -58,7 +58,8 @@ class PimBadgeV5IT extends IntegrationTestBase {
         String code = "P" + tag().toUpperCase();
         mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Catalog.PRODUCTS), Map.of(
                         "categoryId", child, "code", code, "name", "SP " + code, "slug", code.toLowerCase(),
-                        "variants", List.of(Map.of("skuCode", code + "-1", "listPrice", 1_000_000, "onHand", 1,
+                        "metaTitle", "SEO", "metaDescription", "Mo ta", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", code + "-1", "listPrice", 1_000_000, "salePrice", 800_000, "onHand", 1,
                                 "isDefault", true)))).header("Authorization", auth()))
                 .andExpect(status().is2xxSuccessful());
         mvc.perform(delete(V1 + UrlAdminConstant.Catalog.CATEGORIES + "/" + child).header("Authorization", auth()))

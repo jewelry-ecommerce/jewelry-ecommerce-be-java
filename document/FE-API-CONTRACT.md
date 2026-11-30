@@ -436,10 +436,9 @@ File này do script `claude/_gen/gen_contract.py` sinh; sửa source rồi chạ
 | `metalColorLabel` | `String` |  |
 | `caratWeight` | `BigDecimal` |  |
 | `weightGram` | `BigDecimal` |  |
-| `listPrice` | `BigDecimal` | bắt buộc; >= 0 |
-| `salePrice` | `BigDecimal` |  |
+| `listPrice` | `BigDecimal` | bắt buộc; ≥ 10.000; phải > salePrice |
+| `salePrice` | `BigDecimal` | bắt buộc; ≥ 10.000; phải < listPrice |
 | `costPrice` | `BigDecimal` | >= 0 |
-| `b2bWholesalePrice` | `BigDecimal` | >= 0 |
 | `taxRateOverride` | `BigDecimal` |  |
 | `length` | `BigDecimal` | >= 0 |
 | `width` | `BigDecimal` | >= 0 |
@@ -634,7 +633,6 @@ File này do script `claude/_gen/gen_contract.py` sinh; sửa source rồi chạ
 | `isDefault` | `boolean` |  |
 | `attributeBindings` | `List<Map<String, Object>>` |  |
 | `costPrice` | `BigDecimal` |  |
-| `b2bWholesalePrice` | `BigDecimal` |  |
 | `taxRateOverride` | `BigDecimal` |  |
 | `length` | `BigDecimal` |  |
 | `width` | `BigDecimal` |  |

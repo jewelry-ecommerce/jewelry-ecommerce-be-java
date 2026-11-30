@@ -245,7 +245,10 @@ public class ImportExportServiceImpl implements ImportExportService {
             throw new IllegalArgumentException("Thiếu product_code / product_name / sku_code");
         }
         BigDecimal listPrice = decimal(get(row, col, "list_price"), "list_price", true);
-        BigDecimal salePrice = decimal(get(row, col, "sale_price"), "sale_price", false);
+        BigDecimal salePrice = decimal(get(row, col, "sale_price"), "sale_price", true);
+        if (listPrice.compareTo(salePrice) <= 0) {
+            throw new IllegalArgumentException("list_price phải lớn hơn sale_price");
+        }
         int stock = integer(get(row, col, "stock"), "stock");
 
         ProductEntity product = store.productByCode(code);
@@ -276,7 +279,7 @@ public class ImportExportServiceImpl implements ImportExportService {
         }
         // Cập nhật SKU hiện có: gộp giá trị CSV lên dữ liệu hiện tại để không xoá các trường không có trong CSV.
         // Tồn kho không đổi ở đây (đi qua module kho để có lịch sử).
-        // Lấy từ ENTITY (không phải DTO) vì DTO không mang giá vốn/giá sỉ/thuế/kích thước - nếu lấy từ DTO sẽ xoá mất chúng.
+        // Lấy từ ENTITY (không phải DTO) vì DTO không mang giá vốn/thuế/kích thước - nếu lấy từ DTO sẽ xoá mất chúng.
         ProductSkuEntity cur = existing;
         AdminSkuRequestDto req = new AdminSkuRequestDto();
         req.setSkuCode(cur.getSkuCode());
@@ -288,7 +291,6 @@ public class ImportExportServiceImpl implements ImportExportService {
         req.setCaratWeight(cur.getCaratWeight());
         req.setWeightGram(cur.getWeightGram());
         req.setCostPrice(cur.getCostPrice());
-        req.setB2bWholesalePrice(cur.getB2bWholesalePrice());
         req.setTaxRateOverride(cur.getTaxRateOverride());
         req.setLength(cur.getLength());
         req.setWidth(cur.getWidth());

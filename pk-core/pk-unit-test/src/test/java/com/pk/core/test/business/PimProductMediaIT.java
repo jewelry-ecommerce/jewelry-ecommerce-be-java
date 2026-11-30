@@ -33,7 +33,8 @@ class PimProductMediaIT extends IntegrationTestBase {
                 .andExpect(status().isCreated())).get("id").asLong();
         long productId = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Nhẫn " + t, "slug", "nhan-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 1_000_000, "onHand", 5,
+                        "metaTitle", "SEO", "metaDescription", "Mo ta", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 1_000_000, "salePrice", 800_000, "onHand", 5,
                                 "isDefault", true, "status", "PUBLISHED")))).header("Authorization", auth))
                 .andExpect(status().isCreated())).get("id").asLong();
         long skuId = body(mvc.perform(get(CATALOG + "/" + productId + "/variants").header("Authorization", auth)))
@@ -67,6 +68,14 @@ class PimProductMediaIT extends IntegrationTestBase {
             }
         }
         org.junit.jupiter.api.Assertions.assertEquals(1, primaries);
+
+        long attrId = body(mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Catalog.ATTRIBUTES),
+                        Map.of("name", "Mau " + t, "code", "mau-" + t, "type", "SELECT", "options", List.of("Bac")))
+                        .header("Authorization", auth))
+                .andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(jsonRequest(put(CATALOG + "/" + productId + "/variants/" + skuId + "/attributes"),
+                        Map.of("values", List.of(Map.of("attributeId", attrId, "value", "Bac"))))
+                        .header("Authorization", auth)).andExpect(status().isOk());
 
         // Thumbnail sản phẩm = ảnh chính; storefront: gallery chung có 2 ảnh, variant có gallery riêng 1 ảnh.
         mvc.perform(patch(CATALOG + "/" + productId + "/publish").header("Authorization", auth)).andExpect(status().isOk());

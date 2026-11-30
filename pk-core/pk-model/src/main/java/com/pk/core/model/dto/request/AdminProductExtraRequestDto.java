@@ -38,10 +38,13 @@ public class AdminProductExtraRequestDto {
     private BigDecimal width;
     @PositiveOrZero
     private BigDecimal height;
+    @NotBlank(message = "Tiêu đề SEO không được để trống")
     @Size(max = 200)
     private String metaTitle;
+    @NotBlank(message = "Mô tả SEO không được để trống")
     @Size(max = 500)
     private String metaDescription;
+    @NotBlank(message = "Từ khóa SEO không được để trống")
     @Size(max = 500)
     private String metaKeywords;
 

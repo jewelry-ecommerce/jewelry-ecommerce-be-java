@@ -70,10 +70,6 @@ public class ProductSkuEntity extends BaseEntity {
     @Column(name = "cost_price")
     private BigDecimal costPrice;
 
-    /** Giá bán sỉ B2B (admin-only, V18). */
-    @Column(name = "b2b_wholesale_price")
-    private BigDecimal b2bWholesalePrice;
-
     /** Thuế suất riêng (%) của SKU, null = theo sản phẩm/mặc định (V18). */
     @Column(name = "tax_rate_override")
     private BigDecimal taxRateOverride;

@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Dữ liệu PIM mở rộng (V18) lưu/đọc qua API: SEO, thuế, kích thước, giá vốn/B2B, productInfos, phối kèm. */
+/** Dữ liệu PIM mở rộng (V18) lưu/đọc qua API: SEO, thuế, kích thước, giá vốn, productInfos, phối kèm. */
 class PimExtendedFieldsIT extends IntegrationTestBase {
 
     private static final String V1 = UrlConstant.Common.API + UrlConstant.Common.VERSION;
@@ -42,7 +42,8 @@ class PimExtendedFieldsIT extends IntegrationTestBase {
     private Map<String, Object> sku(String code, Map<String, Object> extra) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("skuCode", code);
-        m.put("listPrice", 2_000_000);
+        m.put("listPrice", 2_400_000);
+        m.put("salePrice", 2_000_000);
         m.put("onHand", 5);
         m.put("isDefault", true);
         m.putAll(extra);
@@ -55,6 +56,9 @@ class PimExtendedFieldsIT extends IntegrationTestBase {
         m.put("code", code);
         m.put("name", "SP " + code);
         m.put("slug", code.toLowerCase());
+        m.put("metaTitle", "SEO " + code);
+        m.put("metaDescription", "Mô tả SEO " + code);
+        m.put("metaKeywords", code + ", trang sức");
         m.put("variants", variants);
         m.putAll(extra);
         return m;
@@ -85,7 +89,7 @@ class PimExtendedFieldsIT extends IntegrationTestBase {
                 Map.of("description", "Giao nhanh", "sortOrder", 0)));
         extra.put("productMixMatch", List.of(otherId));
         JsonNode created = createProduct("PA-" + t, List.of(sku("SKA-" + t, Map.of("costPrice", 1_200_000,
-                "b2bWholesalePrice", 1_800_000, "taxRateOverride", 5, "length", 2, "width", 3, "height", 4))), extra);
+                "taxRateOverride", 5, "length", 2, "width", 3, "height", 4))), extra);
         long id = created.get("id").asLong();
 
         for (JsonNode d : List.of(created, body(mvc.perform(get(CATALOG + "/" + id).header("Authorization", auth))
@@ -100,12 +104,21 @@ class PimExtendedFieldsIT extends IntegrationTestBase {
             assertEquals("PO-" + t, d.get("productMixMatch").get(0).get("spuCode").asText());
             JsonNode s = d.get("skus").get(0);
             assertEquals(1_200_000, s.get("costPrice").asInt());
-            assertEquals(1_800_000, s.get("b2bWholesalePrice").asInt());
+            assertFalse(s.has("b2bWholesalePrice"));
             assertEquals(5, s.get("taxRateOverride").asInt());
             assertEquals(4, s.get("height").asInt());
         }
 
-        // Publish thẳng từ DRAFT; storefront thấy SEO + thông tin bổ sung nhưng KHÔNG thấy thuế/giá vốn/giá sỉ.
+        long attrId = body(mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Catalog.ATTRIBUTES),
+                        Map.of("name", "Mau " + t, "code", "mau-" + t, "type", "SELECT", "options", List.of("Bac")))
+                        .header("Authorization", auth))
+                .andExpect(status().isCreated())).get("id").asLong();
+        long skuId = created.get("skus").get(0).get("id").asLong();
+        mvc.perform(jsonRequest(put(CATALOG + "/" + id + "/variants/" + skuId + "/attributes"),
+                        Map.of("values", List.of(Map.of("attributeId", attrId, "value", "Bac"))))
+                        .header("Authorization", auth)).andExpect(status().isOk());
+
+        // Publish thẳng từ DRAFT; storefront thấy SEO + thông tin bổ sung nhưng KHÔNG thấy thuế/giá vốn.
         mvc.perform(patch(CATALOG + "/" + id + "/publish").header("Authorization", auth)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
         mvc.perform(get(V1 + UrlConstant.Product.BASE + "/pa-" + t.toLowerCase()))
@@ -174,13 +187,14 @@ class PimExtendedFieldsIT extends IntegrationTestBase {
         assertEquals(0, cleared.get("productMixMatch").size());
 
         // Sửa SKU (kể cả gửi onHand = 0 như FE đang làm) KHÔNG đặt lại tồn kho; giá vốn lưu lại.
-        Map<String, Object> skuUpd = sku("SQA-" + t, Map.of("onHand", 0, "costPrice", 900_000, "listPrice", 2_100_000));
+        Map<String, Object> skuUpd = sku("SQA-" + t, Map.of("onHand", 0, "costPrice", 900_000, "listPrice", 2_400_000, "salePrice", 2_100_000));
         mvc.perform(jsonRequest(put(CATALOG + "/" + id + "/variants/" + skuId), skuUpd).header("Authorization", auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.costPrice").value(900_000))
                 .andExpect(jsonPath("$.data.availableStock").value(5));
         JsonNode detail = body(mvc.perform(get(CATALOG + "/" + id).header("Authorization", auth)));
         assertEquals(5, detail.get("skus").get(0).get("availableStock").asInt());
-        assertEquals(2_100_000, detail.get("skus").get(0).get("listPrice").asInt());
+        assertEquals(2_400_000, detail.get("skus").get(0).get("listPrice").asInt());
+        assertEquals(2_100_000, detail.get("skus").get(0).get("salePrice").asInt());
 
         // Thư viện media: ảnh chính đồng bộ thumbnail; PUT sản phẩm với cùng thumbnail không làm mất media.
         JsonNode media = body(mvc.perform(jsonRequest(post(CATALOG + "/" + id + "/media"),

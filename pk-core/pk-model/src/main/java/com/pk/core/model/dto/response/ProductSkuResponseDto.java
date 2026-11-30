@@ -37,9 +37,8 @@ public class ProductSkuResponseDto extends BaseDto {
     /** Thuộc tính cấu hình (product_attributes) đã gán cho SKU: [{id, code, name, type, value, values[]}]. */
     private List<Map<String, Object>> attributeBindings = new ArrayList<>();
 
-    // ---- Chỉ admin (service điền; storefront để null nên không lộ giá vốn/giá sỉ) - V18. ----
+    // ---- Chỉ admin (service điền; storefront để null nên không lộ giá vốn) - V18. ----
     private BigDecimal costPrice;
-    private BigDecimal b2bWholesalePrice;
     private BigDecimal taxRateOverride;
     private BigDecimal length;
     private BigDecimal width;

@@ -1,20 +1,21 @@
 package com.pk.core.model.dto.request;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.List;
 
-/** PUT .../variants/{skuId}/attributes: thay TOÀN BỘ thuộc tính của SKU ([] = xoá hết). */
+/**
+ * PUT .../variants/{skuId}/attributes: thay TOÀN BỘ thuộc tính của SKU.
+ * Cho phép [] khi đang nháp; publish bắt buộc ≥1 thuộc tính (ProductServiceImpl).
+ */
 @Getter
 @Setter
 @NoArgsConstructor
 public class AdminSkuAttributesRequestDto {
 
-    @NotNull
     @Valid
     private List<Item> values;
 

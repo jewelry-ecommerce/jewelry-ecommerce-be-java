@@ -47,7 +47,8 @@ class PimSkuAttributeIT extends IntegrationTestBase {
                 .andExpect(status().isCreated())).get("id").asLong();
         long productId = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Nhẫn " + t, "slug", "nhan-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M", "listPrice", 1_000_000,
+                        "metaTitle", "SEO", "metaDescription", "Mo ta", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M", "listPrice", 1_000_000, "salePrice", 800_000,
                                 "onHand", 5, "isDefault", true, "status", "PUBLISHED")))).header("Authorization", auth))
                 .andExpect(status().isCreated())).get("id").asLong();
         long skuId = body(mvc.perform(get(CATALOG + "/" + productId + "/variants").header("Authorization", auth))
@@ -109,11 +110,12 @@ class PimSkuAttributeIT extends IntegrationTestBase {
                 .andExpect(status().isCreated())).get("id").asLong();
         long productId = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Nhẫn " + t, "slug", "nhan-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 1_000_000, "onHand", 5,
+                        "metaTitle", "SEO", "metaDescription", "Mo ta", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 1_000_000, "salePrice", 800_000, "onHand", 5,
                                 "isDefault", true, "status", "PUBLISHED")))).header("Authorization", auth))
                 .andExpect(status().isCreated())).get("id").asLong();
         long sku2 = body(mvc.perform(jsonRequest(post(CATALOG + "/" + productId + "/variants"), Map.of(
-                        "skuCode", "SKU2-" + t, "listPrice", 1_200_000, "onHand", 3, "status", "PUBLISHED"))
+                        "skuCode", "SKU2-" + t, "listPrice", 1_200_000, "salePrice", 960_000, "onHand", 3, "status", "PUBLISHED"))
                         .header("Authorization", auth))
                 .andExpect(status().isCreated())).get("id").asLong();
         long sku1 = body(mvc.perform(get(CATALOG + "/" + productId + "/variants").header("Authorization", auth)))

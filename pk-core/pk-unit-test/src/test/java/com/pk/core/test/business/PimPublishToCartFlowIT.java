@@ -47,12 +47,20 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
     private long[] createProduct(String auth, long categoryId, String t) throws Exception {
         JsonNode p = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Nhẫn " + t, "slug", "nhan-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M", "listPrice", 1_000_000,
+                        "metaTitle", "SEO " + t, "metaDescription", "Mo ta SEO", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M", "listPrice", 1_200_000, "salePrice", 1_000_000,
                                 "onHand", 5, "isDefault", true)))).header("Authorization", auth))
                 .andExpect(status().isCreated()));
         long productId = p.get("id").asLong();
         long skuId = body(mvc.perform(get(CATALOG + "/" + productId + "/variants").header("Authorization", auth))
                 .andExpect(status().isOk())).get(0).get("id").asLong();
+        long attrId = body(mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Catalog.ATTRIBUTES),
+                        Map.of("name", "Mau " + t, "code", "mau-" + t, "type", "SELECT", "options", List.of("Bac")))
+                        .header("Authorization", auth))
+                .andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(jsonRequest(put(CATALOG + "/" + productId + "/variants/" + skuId + "/attributes"),
+                        Map.of("values", List.of(Map.of("attributeId", attrId, "value", "Bac"))))
+                        .header("Authorization", auth)).andExpect(status().isOk());
         return new long[] {productId, skuId};
     }
 
@@ -78,7 +86,7 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.slug").value("nhan-" + t));
         // base_price được tính từ SKU nên lọc theo giá thấy được sản phẩm.
-        mvc.perform(get(V1 + UrlConstant.Product.BASE + "?category=dm-" + t + "&minPrice=900000&maxPrice=1100000"))
+        mvc.perform(get(V1 + UrlConstant.Product.BASE + "?category=dm-" + t + "&minPrice=900000&maxPrice=1300000"))
                 .andExpect(jsonPath("$.data.content.length()").value(1));
         // Mua được.
         mvc.perform(jsonRequest(post(CART), Map.of("clearAll", false, "items",
@@ -97,11 +105,11 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
         String auth = admin();
         String t = tag();
         long categoryId = createCategory(auth, t);
-        JsonNode p = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
+        mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Dây " + t, "slug", "day-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 0, "onHand", 1)))).header("Authorization", auth))
-                .andExpect(status().isCreated()));
-        mvc.perform(patch(CATALOG + "/" + p.get("id").asLong() + "/publish").header("Authorization", auth))
+                        "metaTitle", "SEO", "metaDescription", "Mo ta", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "listPrice", 0, "salePrice", 0, "onHand", 1))))
+                .header("Authorization", auth))
                 .andExpect(status().isBadRequest());
     }
 
@@ -114,7 +122,7 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
 
         // Thêm SKU rẻ hơn, mặc định, đã PUBLISHED.
         JsonNode added = body(mvc.perform(jsonRequest(post(CATALOG + "/" + ids[0] + "/variants"), Map.of(
-                        "skuCode", "SKU2-" + t, "sizeLabel", "L", "listPrice", 700_000, "onHand", 3,
+                        "skuCode", "SKU2-" + t, "sizeLabel", "L", "listPrice", 700_000, "salePrice", 560_000, "onHand", 3,
                         "isDefault", true, "status", "PUBLISHED")).header("Authorization", auth))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("PUBLISHED")));
@@ -136,7 +144,7 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
 
         // Sửa giá SKU2 lên 1.500.000 -> base_price quay về 1.000.000 (SKU1).
         mvc.perform(jsonRequest(put(CATALOG + "/" + ids[0] + "/variants/" + sku2), Map.of(
-                        "skuCode", "SKU2-" + t, "sizeLabel", "L", "listPrice", 1_500_000, "onHand", 3,
+                        "skuCode", "SKU2-" + t, "sizeLabel", "L", "listPrice", 1_500_000, "salePrice", 1_200_000, "onHand", 3,
                         "status", "PUBLISHED")).header("Authorization", auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.listPrice").value(1_500_000));
@@ -145,10 +153,10 @@ class PimPublishToCartFlowIT extends IntegrationTestBase {
 
         // Trùng mã SKU -> 409; SKU của sản phẩm khác -> 404.
         mvc.perform(jsonRequest(post(CATALOG + "/" + ids[0] + "/variants"), Map.of(
-                        "skuCode", "SKU2-" + t, "listPrice", 1, "onHand", 1)).header("Authorization", auth))
+                        "skuCode", "SKU2-" + t, "listPrice", 1, "salePrice", 1, "onHand", 1)).header("Authorization", auth))
                 .andExpect(status().isConflict());
         mvc.perform(jsonRequest(put(CATALOG + "/" + ids[0] + "/variants/999999999"), Map.of(
-                        "skuCode", "X-" + t, "listPrice", 1, "onHand", 1)).header("Authorization", auth))
+                        "skuCode", "X-" + t, "listPrice", 1, "salePrice", 1, "onHand", 1)).header("Authorization", auth))
                 .andExpect(status().isNotFound());
     }
 

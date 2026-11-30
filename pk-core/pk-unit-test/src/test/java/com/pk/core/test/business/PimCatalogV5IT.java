@@ -79,11 +79,19 @@ class PimCatalogV5IT extends IntegrationTestBase {
     private long[] createProduct(String auth, long categoryId, String t, int price) throws Exception {
         long productId = body(mvc.perform(jsonRequest(post(CATALOG), Map.of(
                         "categoryId", categoryId, "code", "P-" + t, "name", "Nhẫn " + t, "slug", "nhan-" + t,
-                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M", "listPrice", price,
+                        "metaTitle", "SEO " + t, "metaDescription", "Mo ta SEO", "metaKeywords", "seo",
+                        "variants", List.of(Map.of("skuCode", "SKU-" + t, "sizeLabel", "M",
+                                "listPrice", price, "salePrice", Math.max(10_000, price * 8 / 10),
                                 "onHand", 5, "isDefault", true)))).header("Authorization", auth))
                 .andExpect(status().isCreated())).get("id").asLong();
         long skuId = body(mvc.perform(get(CATALOG + "/" + productId + "/variants").header("Authorization", auth))
                 .andExpect(status().isOk())).get(0).get("id").asLong();
+        long attrId = body(mvc.perform(jsonRequest(post(V1 + UrlAdminConstant.Catalog.ATTRIBUTES),
+                        Map.of("name", "TT " + t, "code", "tt_" + t, "type", "SELECT",
+                                "values", List.of(value("v1", "Mac dinh", null))))
+                        .header("Authorization", auth))
+                .andExpect(status().isCreated())).get("id").asLong();
+        bind(auth, new long[] {productId, skuId}, attrId, "Mac dinh");
         return new long[] {productId, skuId};
     }
 
