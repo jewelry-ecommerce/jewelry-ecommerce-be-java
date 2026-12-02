@@ -111,6 +111,30 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
         mvc.perform(get(CATALOG).header("Authorization", bearer(login(phone)))).andExpect(status().isOk());
     }
 
+    /** Access token cũ vẫn dùng được nhưng authorities lấy lại từ DB — không cần login lại. */
+    @Test
+    void roleChangeAppliesOnNextRequestWithoutRelogin() throws Exception {
+        String phone = uniquePhone();
+        JsonNode created = createStaff(phone, "OMS_MANAGER");
+        long id = created.get("id").asLong();
+        String oldAccess = login(phone);
+
+        mvc.perform(get(ORDERS).header("Authorization", bearer(oldAccess))).andExpect(status().isOk());
+        mvc.perform(get(CATALOG).header("Authorization", bearer(oldAccess))).andExpect(status().isForbidden());
+
+        mvc.perform(jsonRequest(put(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + id + "/roles"),
+                        Map.of("roles", List.of("PIM_MANAGER"))).header("Authorization", adminAuth()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles[0]").value("PIM_MANAGER"));
+
+        mvc.perform(get(ORDERS).header("Authorization", bearer(oldAccess))).andExpect(status().isForbidden());
+        mvc.perform(get(CATALOG).header("Authorization", bearer(oldAccess))).andExpect(status().isOk());
+        mvc.perform(get(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Auth.ME)
+                        .header("Authorization", bearer(oldAccess)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles[0]").value("PIM_MANAGER"));
+    }
+
     @Test
     void lockedAccountCannotLoginAndAdminCannotLockSelf() throws Exception {
         String phone = uniquePhone();
@@ -123,16 +147,18 @@ class AdminUserManagementControllerIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.fullName").value("Đã khoá"));
         postJson("/api/v1/auth/login", Map.of("phone", phone, "password", PASSWORD)).andExpect(status().isUnauthorized());
 
-        // Tự khoá / tự gỡ ADMIN bị chặn.
-        String adminPhone = uniquePhone();
-        long adminId = createStaff(adminPhone, "ADMIN").get("id").asLong();
-        String adminToken = bearer(login(adminPhone));
-        mvc.perform(jsonRequest(patch(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + adminId), Map.of("enabled", false))
-                        .header("Authorization", adminToken))
+        // Tự khoá / tự gỡ quyền của chính mình bị chặn.
+        String selfToken = adminAuth();
+        long selfId = body(mvc.perform(get(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Auth.ME)
+                        .header("Authorization", selfToken))
+                .andExpect(status().isOk())).get("id").asLong();
+        mvc.perform(jsonRequest(patch(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + selfId), Map.of("enabled", false))
+                        .header("Authorization", selfToken))
                 .andExpect(status().isConflict());
-        mvc.perform(jsonRequest(put(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + adminId + "/roles"),
-                        Map.of("roles", List.of("CUSTOMER"))).header("Authorization", adminToken))
-                .andExpect(status().isConflict());
+        // ADMIN không tự sửa role của chính mình (assertCanManageTarget → 403).
+        mvc.perform(jsonRequest(put(UrlConstant.Common.API + UrlConstant.Common.VERSION + UrlAdminConstant.Access.USERS + "/" + selfId + "/roles"),
+                        Map.of("roles", List.of("OMS_MANAGER"))).header("Authorization", selfToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test

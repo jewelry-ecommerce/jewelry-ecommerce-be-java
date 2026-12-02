@@ -26,7 +26,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -37,7 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Import/export CSV sản phẩm (V24), đơn giản hoá so với hạ tầng queue của công ty: chạy đồng bộ, mỗi lần gọi tạo 1 job
+ * Import/export XLSX sản phẩm (V24), đơn giản hoá so với hạ tầng queue của công ty: chạy đồng bộ, mỗi lần gọi tạo 1 job
  * (DONE/FAILED) kèm kết quả từng dòng. KHÔNG có @Transactional ở lớp này: mỗi dòng import là 1 lệnh ProductService có
  * giao dịch riêng nên dòng lỗi chỉ rollback chính nó, các dòng khác vẫn thành công (partial success).
  */
@@ -60,8 +59,8 @@ public class ImportExportServiceImpl implements ImportExportService {
     public Map<String, Object> topics() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("topics", List.of(
-                Map.of("code", "PRODUCT_EXPORT", "name", "Xuất sản phẩm (CSV)", "type", "EXPORT"),
-                Map.of("code", "PRODUCT_IMPORT", "name", "Nhập sản phẩm (CSV)", "type", "IMPORT")));
+                Map.of("code", "PRODUCT_EXPORT", "name", "Xuất sản phẩm (XLSX)", "type", "EXPORT"),
+                Map.of("code", "PRODUCT_IMPORT", "name", "Nhập sản phẩm (XLSX)", "type", "IMPORT")));
         out.put("exportColumns", EXPORT_HEADER);
         out.put("importRequiredColumns", List.of("product_code", "product_name", "category_code|category_id",
                 "sku_code", "list_price"));
@@ -76,26 +75,24 @@ public class ImportExportServiceImpl implements ImportExportService {
     @Override
     public IeJobResponseDto exportProducts(IeProductExportRequestDto req, Long userId) {
         IeProductExportRequestDto r = req == null ? new IeProductExportRequestDto() : req;
-        String name = "products-export-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".csv";
+        String name = "products-export-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".xlsx";
         ImportExportJobEntity job = store.start(ImportExportJobEntity.EXPORT, userId, name, r.getReferenceType(),
                 r.getReferenceId(), describe(r));
         try {
             List<ProductResponseDto> products = collect(r);
-            StringBuilder sb = new StringBuilder("﻿").append(CsvSupport.line(EXPORT_HEADER)).append("\r\n");
-            int rows = 0;
+            List<List<Object>> sheetRows = new ArrayList<>();
             for (ProductResponseDto p : products) {
                 List<ProductSkuResponseDto> skus = p.getSkus() == null ? List.of() : p.getSkus();
                 if (skus.isEmpty()) {
-                    sb.append(CsvSupport.line(productCells(p, null))).append("\r\n");
-                    rows++;
+                    sheetRows.add(productCells(p, null));
                 }
                 for (ProductSkuResponseDto s : skus) {
-                    sb.append(CsvSupport.line(productCells(p, s))).append("\r\n");
-                    rows++;
+                    sheetRows.add(productCells(p, s));
                 }
             }
-            String url = files.saveCsv(sb.toString().getBytes(StandardCharsets.UTF_8));
-            store.finish(job, ImportExportJobEntity.DONE, null, rows, rows, 0, url);
+            byte[] bytes = XlsxSupport.write(EXPORT_HEADER, sheetRows);
+            String url = files.saveFile(bytes, "xlsx");
+            store.finish(job, ImportExportJobEntity.DONE, null, sheetRows.size(), sheetRows.size(), 0, url);
         } catch (Exception ex) {
             store.finish(job, ImportExportJobEntity.FAILED, message(ex), 0, 0, 0, null);
         }
@@ -173,11 +170,11 @@ public class ImportExportServiceImpl implements ImportExportService {
     @Override
     public IeJobResponseDto importProducts(MultipartFile file, String referenceType, String referenceId, Long userId) {
         if (file == null || file.isEmpty()) {
-            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Chưa chọn file CSV (field `file`)");
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Chưa chọn file XLSX (field `file`)");
         }
-        String original = file.getOriginalFilename() == null ? "import.csv" : file.getOriginalFilename();
-        if (!original.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Chỉ hỗ trợ file .csv");
+        String original = file.getOriginalFilename() == null ? "import.xlsx" : file.getOriginalFilename();
+        if (!original.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Chỉ hỗ trợ file .xlsx");
         }
         byte[] bytes;
         try {
@@ -187,8 +184,14 @@ public class ImportExportServiceImpl implements ImportExportService {
         }
         ImportExportJobEntity job = store.start(ImportExportJobEntity.IMPORT, userId, original, referenceType,
                 referenceId, null);
-        String url = files.saveCsv(bytes);
-        List<List<String>> table = CsvSupport.parse(new String(bytes, StandardCharsets.UTF_8));
+        String url = files.saveFile(bytes, "xlsx");
+        List<List<String>> table;
+        try {
+            table = XlsxSupport.parse(bytes);
+        } catch (IOException ex) {
+            store.finish(job, ImportExportJobEntity.FAILED, "Không đọc được file .xlsx", 0, 0, 0, url);
+            return dto(store.job(job.getId()));
+        }
         if (table.isEmpty()) {
             store.finish(job, ImportExportJobEntity.FAILED, "File rỗng", 0, 0, 0, url);
             return dto(store.job(job.getId()));
@@ -263,6 +266,10 @@ public class ImportExportServiceImpl implements ImportExportService {
             req.setMaterial(get(row, col, "material"));
             req.setOccasion(get(row, col, "occasion"));
             req.setThumbnailUrl(get(row, col, "thumbnail_url"));
+            // SEO bắt buộc khi create: lấy từ cột file hoặc fallback tên SP.
+            req.setMetaTitle(firstNonBlank(get(row, col, "meta_title"), name));
+            req.setMetaDescription(firstNonBlank(get(row, col, "meta_description"), name));
+            req.setMetaKeywords(firstNonBlank(get(row, col, "meta_keywords"), code));
             AdminSkuRequestDto sku = sku(skuCode, row, col, listPrice, salePrice, stock);
             sku.setDefault(true);
             req.setVariants(List.of(sku));
@@ -347,6 +354,13 @@ public class ImportExportServiceImpl implements ImportExportService {
         }
         String v = row.get(i).trim();
         return v.isEmpty() ? null : v;
+    }
+
+    private static String firstNonBlank(String preferred, String fallback) {
+        if (preferred != null && !preferred.isBlank()) {
+            return preferred;
+        }
+        return fallback;
     }
 
     private static BigDecimal decimal(String v, String field, boolean required) {
@@ -436,7 +450,7 @@ public class ImportExportServiceImpl implements ImportExportService {
         }
         byte[] content;
         try {
-            content = files.readCsv(storageKey(j.getFileUrl()));
+            content = files.readFile(storageKey(j.getFileUrl()));
         } catch (IOException | IllegalStateException ex) {
             content = null;
         }

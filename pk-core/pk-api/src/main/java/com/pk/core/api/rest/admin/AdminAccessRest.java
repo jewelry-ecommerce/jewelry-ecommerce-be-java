@@ -9,6 +9,7 @@ import com.pk.core.business.web.AbstractRest;
 import com.pk.core.common.web.BaseRes;
 import com.pk.core.identity.security.model.SecurityUser;
 import com.pk.core.identity.service.AdminUserService;
+import com.pk.core.identity.service.RefreshTokenService;
 import com.pk.core.model.constant.admin.UrlAdminConstant;
 import com.pk.core.model.dto.request.AdminUserCreateRequestDto;
 import com.pk.core.model.dto.request.AdminUserPagePermissionsRequestDto;
@@ -36,6 +37,7 @@ public class AdminAccessRest extends AbstractRest {
 
     private final AdminAccessService accessService;
     private final AdminUserService adminUserService;
+    private final RefreshTokenService refreshTokens;
 
     @GetMapping(UrlAdminConstant.Access.USERS)
     public BaseRes users(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
@@ -142,8 +144,9 @@ public class AdminAccessRest extends AbstractRest {
                                        @Valid @RequestBody AdminUserPagePermissionsRequestDto request,
                                        HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
-            return restSuccessHandle.handleSuccess(
-                    accessService.replaceUserPagePermissions(principal.getId(), id, request));
+            var grants = accessService.replaceUserPagePermissions(principal.getId(), id, request);
+            refreshTokens.revokeAllForUser(id);
+            return restSuccessHandle.handleSuccess(grants);
         } catch (Exception ex) {
             return restErrorHandle.handleException(ex, httpRequest, httpResponse);
         }
