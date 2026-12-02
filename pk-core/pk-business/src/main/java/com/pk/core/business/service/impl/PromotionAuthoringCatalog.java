@@ -176,6 +176,15 @@ final class PromotionAuthoringCatalog {
         return object("Thông tin chung của mã voucher", props, List.of());
     }
 
+    /** FE CollectionAuthoringRenderer: widget image-upload → TextFieldUpload thay vì ô URL. */
+    static Map<String, Object> voucherCollectionUiSchema() {
+        Map<String, Object> image = new LinkedHashMap<>();
+        image.put("widget", "image-upload");
+        Map<String, Object> ui = new LinkedHashMap<>();
+        ui.put("imageUrl", image);
+        return ui;
+    }
+
     static Map<String, Object> voucherItemSchema() {
         Map<String, Object> code = string("Mã voucher", null);
         code.put("minLength", 3);

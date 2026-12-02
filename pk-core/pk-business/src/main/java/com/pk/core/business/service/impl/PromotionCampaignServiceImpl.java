@@ -651,7 +651,7 @@ public class PromotionCampaignServiceImpl implements PromotionCampaignService {
         boolean editable = isEditable(d);
         Map<String, Object> collection = new LinkedHashMap<>();
         collection.put("schema", PromotionAuthoringCatalog.voucherCollectionSchema());
-        collection.put("uiSchema", null);
+        collection.put("uiSchema", PromotionAuthoringCatalog.voucherCollectionUiSchema());
         Map<String, Object> collValues = new LinkedHashMap<>();
         if (v != null) {
             collValues.put("imageUrl", v.getImageUrl() == null ? "" : v.getImageUrl());
