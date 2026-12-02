@@ -655,10 +655,8 @@ public class PromotionCampaignServiceImpl implements PromotionCampaignService {
         Map<String, Object> collValues = new LinkedHashMap<>();
         if (v != null) {
             collValues.put("imageUrl", v.getImageUrl() == null ? "" : v.getImageUrl());
-            putIfPresent(collValues, "issuanceStartsAt", v.getIssuanceStartsAt());
-            putIfPresent(collValues, "issuanceEndsAt", v.getIssuanceEndsAt());
-            putIfPresent(collValues, "usageStartsAt", v.getUsageStartsAt());
-            putIfPresent(collValues, "usageEndsAt", v.getUsageEndsAt());
+            putIfPresent(collValues, "usageStartsAt", PromoVoucherApplyWindow.preferUsage(v.getUsageStartsAt(), v.getIssuanceStartsAt()));
+            putIfPresent(collValues, "usageEndsAt", PromoVoucherApplyWindow.preferUsage(v.getUsageEndsAt(), v.getIssuanceEndsAt()));
         }
         collection.put("values", collValues);
         Map<String, Object> item = new LinkedHashMap<>();
@@ -746,20 +744,7 @@ public class PromotionCampaignServiceImpl implements PromotionCampaignService {
             }
             v.setImageUrl(img == null || img.isEmpty() ? null : img);
         }
-        if (body.containsKey("issuanceStartsAt")) {
-            v.setIssuanceStartsAt(PromoJson.date(body.get("issuanceStartsAt"), "issuanceStartsAt"));
-        }
-        if (body.containsKey("issuanceEndsAt")) {
-            v.setIssuanceEndsAt(PromoJson.date(body.get("issuanceEndsAt"), "issuanceEndsAt"));
-        }
-        if (body.containsKey("usageStartsAt")) {
-            v.setUsageStartsAt(PromoJson.date(body.get("usageStartsAt"), "usageStartsAt"));
-        }
-        if (body.containsKey("usageEndsAt")) {
-            v.setUsageEndsAt(PromoJson.date(body.get("usageEndsAt"), "usageEndsAt"));
-        }
-        checkWindow(v.getIssuanceStartsAt(), v.getIssuanceEndsAt(), "issuanceEndsAt");
-        checkWindow(v.getUsageStartsAt(), v.getUsageEndsAt(), "usageEndsAt");
+        PromoVoucherApplyWindow.applyFromBody(v, body);
         if (body.containsKey("visibilityDistributionPolicy") || creating) {
             v.setPolicy(PromoJson.write(validatePolicy(PromoJson.asMap(body.get("visibilityDistributionPolicy")))));
         }

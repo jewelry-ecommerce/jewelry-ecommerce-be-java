@@ -160,19 +160,19 @@ final class PromotionAuthoringCatalog {
 
     // ------------------------------------------------------------------ voucher code (collection) schemas
 
+    /**
+     * Đồ án: một cửa sổ thời gian áp dụng (không tách phát hành / sử dụng như SevaTrading).
+     * Field persist vẫn là usage*; save sync sang issuance*.
+     */
     static Map<String, Object> voucherCollectionSchema() {
         Map<String, Object> props = new LinkedHashMap<>();
         props.put("imageUrl", string("Ảnh voucher", null));
-        for (String k : List.of("issuanceStartsAt", "issuanceEndsAt", "usageStartsAt", "usageEndsAt")) {
-            Map<String, Object> d = string(switch (k) {
-                case "issuanceStartsAt" -> "Bắt đầu phát hành";
-                case "issuanceEndsAt" -> "Kết thúc phát hành";
-                case "usageStartsAt" -> "Bắt đầu sử dụng";
-                default -> "Kết thúc sử dụng";
-            }, null);
-            d.put("format", "date-time");
-            props.put(k, d);
-        }
+        Map<String, Object> start = string("Bắt đầu áp dụng", null);
+        start.put("format", "date-time");
+        props.put("usageStartsAt", start);
+        Map<String, Object> end = string("Kết thúc áp dụng", null);
+        end.put("format", "date-time");
+        props.put("usageEndsAt", end);
         return object("Thông tin chung của mã voucher", props, List.of());
     }
 
