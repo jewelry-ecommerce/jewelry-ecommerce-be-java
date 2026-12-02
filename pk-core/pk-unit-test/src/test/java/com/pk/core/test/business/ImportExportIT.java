@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.pk.core.business.repository.CategoryRepo;
 import com.pk.core.business.repository.ProductRepo;
 import com.pk.core.business.repository.ProductSkuRepo;
+import com.pk.core.business.service.impl.XlsxSupport;
 import com.pk.core.model.constant.UrlConstant;
 import com.pk.core.model.constant.admin.UrlAdminConstant;
 import com.pk.core.model.entity.CategoryEntity;
@@ -15,12 +16,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,10 +30,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** V24: export CSV sản phẩm, import CSV có kết quả từng dòng (partial success), tra cứu job. */
+/** V24: export XLSX sản phẩm, import XLSX có kết quả từng dòng (partial success), tra cứu job. */
 class ImportExportIT extends IntegrationTestBase {
 
     private static final String V1 = UrlConstant.Common.API + UrlConstant.Common.VERSION;
+    private static final String XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     @Autowired CategoryRepo categories;
     @Autowired ProductRepo products;
@@ -44,14 +47,18 @@ class ImportExportIT extends IntegrationTestBase {
         return c;
     }
 
-    private JsonNode importCsv(String csv, String fileName, String auth, int expected) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", fileName, "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+    private byte[] xlsx(List<String> header, List<List<Object>> rows) throws Exception {
+        return XlsxSupport.write(header, rows);
+    }
+
+    private JsonNode importXlsx(byte[] content, String fileName, String auth, int expected) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", fileName, XLSX_TYPE, content);
         return body(mvc.perform(multipart(V1 + UrlAdminConstant.Ie.IMPORT_PRODUCTS).file(file)
                 .header("Authorization", auth)).andExpect(status().is(expected)));
     }
 
     @Test
-    void exportSelectedProductsWritesCsvWithOneRowPerSku() throws Exception {
+    void exportSelectedProductsWritesXlsxWithOneRowPerSku() throws Exception {
         String auth = bearer(adminAccessToken());
         String t = UUID.randomUUID().toString().substring(0, 8);
         CategoryEntity c = category(t);
@@ -72,13 +79,18 @@ class ImportExportIT extends IntegrationTestBase {
         assertEquals("DONE", job.get("status").asText());
         assertEquals("EXPORT", job.get("jobType").asText());
         assertEquals(2, job.get("totalRows").asInt());
-        String csv = mvc.perform(get(job.get("fileUrl").asText())).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertTrue(csv.contains("product_code,product_name"));
-        assertTrue(csv.contains("\"Nhẫn, \"\"đặc biệt\"\" " + t + "\""));
-        assertTrue(csv.contains("EXS-" + t + "A"));
-        assertTrue(csv.contains("EXS-" + t + "B"));
-        assertTrue(!csv.contains("cost"), "giá vốn (admin-only) không được xuất");
+        assertTrue(job.get("fileName").asText().endsWith(".xlsx"));
+        byte[] bytes = mvc.perform(get(job.get("fileUrl").asText())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        List<List<String>> table = XlsxSupport.parse(bytes);
+        assertFalse(table.isEmpty());
+        assertTrue(table.get(0).contains("product_code"));
+        assertTrue(table.get(0).contains("product_name"));
+        String joined = table.stream().map(row -> String.join("|", row)).reduce("", (a, b) -> a + "\n" + b);
+        assertTrue(joined.contains("Nhẫn, \"đặc biệt\" " + t));
+        assertTrue(joined.contains("EXS-" + t + "A"));
+        assertTrue(joined.contains("EXS-" + t + "B"));
+        assertFalse(joined.contains("cost"), "giá vốn (admin-only) không được xuất");
     }
 
     @Test
@@ -86,13 +98,15 @@ class ImportExportIT extends IntegrationTestBase {
         String auth = bearer(adminAccessToken());
         String t = UUID.randomUUID().toString().substring(0, 8);
         CategoryEntity c = category(t);
-        String csv = "product_code,product_name,category_code,sku_code,sku_name,size,list_price,sale_price,stock\r\n"
-                + "IM-" + t + ",Nhẫn nhập " + t + "," + c.getCode() + ",IMS-" + t + "A,Nhẫn A,M,1500000,,7\r\n"
-                + "IM-" + t + ",Nhẫn nhập " + t + "," + c.getCode() + ",IMS-" + t + "B,Nhẫn B,L,1700000,1600000,3\r\n"
-                + "IM-" + t + ",Nhẫn nhập " + t + "," + c.getCode() + ",IMS-" + t + "C,Nhẫn C,S,abc,,1\r\n"
-                + "IM-" + t + ",Nhẫn nhập " + t + "," + c.getCode() + ",IMS-" + t + "A,,,1800000,,\r\n";
+        List<String> header = List.of("product_code", "product_name", "category_code", "sku_code", "sku_name",
+                "size", "list_price", "sale_price", "stock");
+        List<List<Object>> rows = new ArrayList<>();
+        rows.add(List.of("IM-" + t, "Nhẫn nhập " + t, c.getCode(), "IMS-" + t + "A", "Nhẫn A", "M", "1500000", "1400000", "7"));
+        rows.add(List.of("IM-" + t, "Nhẫn nhập " + t, c.getCode(), "IMS-" + t + "B", "Nhẫn B", "L", "1700000", "1600000", "3"));
+        rows.add(List.of("IM-" + t, "Nhẫn nhập " + t, c.getCode(), "IMS-" + t + "C", "Nhẫn C", "S", "abc", "1000000", "1"));
+        rows.add(List.of("IM-" + t, "Nhẫn nhập " + t, c.getCode(), "IMS-" + t + "A", "", "", "1800000", "1700000", ""));
 
-        JsonNode job = importCsv(csv, "sanpham.csv", auth, 200);
+        JsonNode job = importXlsx(xlsx(header, rows), "sanpham.xlsx", auth, 200);
 
         assertEquals("DONE", job.get("status").asText());
         assertEquals(4, job.get("totalRows").asInt());
@@ -128,26 +142,30 @@ class ImportExportIT extends IntegrationTestBase {
     @Test
     void importWithMissingColumnsFailsTheJob() throws Exception {
         String auth = bearer(adminAccessToken());
-        JsonNode job = importCsv("product_code,product_name\r\nX,Y\r\n", "thieu.csv", auth, 200);
+        byte[] content = xlsx(List.of("product_code", "product_name"), List.of(List.of("X", "Y")));
+        JsonNode job = importXlsx(content, "thieu.xlsx", auth, 200);
 
         assertEquals("FAILED", job.get("status").asText());
         assertTrue(job.get("errorMessage").asText().contains("sku_code"));
     }
 
     @Test
-    void importRejectsNonCsvAndRequiresAuth() throws Exception {
+    void importRejectsNonXlsxAndRequiresAuth() throws Exception {
         String auth = bearer(adminAccessToken());
-        importCsv("a", "x.txt", auth, 400);
+        MockMultipartFile file = new MockMultipartFile("file", "x.txt", "text/plain", "a".getBytes());
+        mvc.perform(multipart(V1 + UrlAdminConstant.Ie.IMPORT_PRODUCTS).file(file).header("Authorization", auth))
+                .andExpect(status().isBadRequest());
         mvc.perform(get(V1 + UrlAdminConstant.Ie.TOPICS)).andExpect(status().isUnauthorized());
         mvc.perform(get(V1 + UrlAdminConstant.Ie.TOPICS).header("Authorization", bearer(customerAccessToken())))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void topicsDeclaresFastFboUnsupported() throws Exception {
+    void topicsDeclaresFastFboUnsupportedAndMaxImportRows() throws Exception {
         JsonNode topics = body(mvc.perform(get(V1 + UrlAdminConstant.Ie.TOPICS)
                 .header("Authorization", bearer(adminAccessToken()))).andExpect(status().isOk()));
         assertEquals(false, topics.get("fastFboSupported").asBoolean());
+        assertEquals(2000, topics.get("maxImportRows").asInt());
     }
 
     @Test

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tải file riêng tư bằng link ký có hạn (không cần Bearer để trình duyệt mở thẳng link). Hiện có CSV import/export:
+ * Tải file riêng tư bằng link ký có hạn (không cần Bearer để trình duyệt mở thẳng link). Hiện có XLSX import/export:
  * GET /storefront/private-files/import-export/{jobId}?exp=...&sig=... - link do API job trả trong `fileUrl`.
  */
 @RestController
@@ -35,10 +35,14 @@ public class StorefrontPrivateFileRest extends AbstractRest {
                                HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         try {
             IeFileDto file = importExportService.downloadFile(jobId, exp, sig);
+            String fileName = file.fileName() == null ? "export.xlsx" : file.fileName();
+            String contentType = fileName.toLowerCase().endsWith(".xlsx")
+                    ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    : "application/octet-stream";
             return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8")
+                    .header(HttpHeaders.CONTENT_TYPE, contentType)
                     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                            .filename(file.fileName() == null ? "export.csv" : file.fileName(), StandardCharsets.UTF_8).build().toString())
+                            .filename(fileName, StandardCharsets.UTF_8).build().toString())
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
                     .header("X-Content-Type-Options", "nosniff")
                     .body(file.content());
