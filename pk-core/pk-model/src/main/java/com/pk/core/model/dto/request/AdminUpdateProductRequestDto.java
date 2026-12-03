@@ -30,4 +30,6 @@ public class AdminUpdateProductRequestDto extends AdminProductExtraRequestDto {
     private String material;
     private String occasion;
     private String thumbnailUrl;
+    /** URL .glb (CDN/local upload); null/blank = giữ nguyên hoặc xoá tùy service. */
+    private String model3dUrl;
 }

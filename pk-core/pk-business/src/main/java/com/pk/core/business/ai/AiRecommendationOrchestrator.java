@@ -1,5 +1,6 @@
 package com.pk.core.business.ai;
 
+import com.pk.core.business.ai.tryon.TryOnCatalogPicker;
 import com.pk.core.business.repository.AiStylistFeedbackRepo;
 import com.pk.core.business.repository.CategoryRepo;
 import com.pk.core.business.repository.ProductRepo;
@@ -54,6 +55,17 @@ public class AiRecommendationOrchestrator {
     public List<AiCandidate> openCatalog() {
         List<ProductEntity> found = products.searchPublished("", "", "", "", BigDecimal.ZERO, OPEN_MAX);
         return cap(enrich(found), Math.max(1, properties.getMaxCandidates()));
+    }
+
+    /**
+     * Try-on: lấy mọi SPU bán được, rồi lọc theo vùng đeo (finger→nhẫn…).
+     * Không cắt cứng {@code maxCandidates=24} — tránh miss nhẫn khi 24 id đầu không phải nhẫn.
+     * Mỗi SPU một candidate (SKU đại diện); N SKU trong SPU không nhân N dòng.
+     */
+    @Transactional(readOnly = true)
+    public List<AiCandidate> forTryOn(List<String> regions) {
+        List<ProductEntity> found = products.searchPublished("", "", "", "", BigDecimal.ZERO, OPEN_MAX);
+        return TryOnCatalogPicker.matchingRegions(enrich(found), regions);
     }
 
     /** Món khớp link hoặc từ khóa. Transaction đóng trước khi gọi Gemini. */
@@ -208,7 +220,7 @@ public class AiRecommendationOrchestrator {
         String categoryName = categoryName(product);
         return new AiCandidate(product.getId(), product.getCategoryId(), categoryName, product.getName(),
                 product.getSlug(), product.getThumbnailUrl(), product.getOccasion(), product.getMaterial(),
-                sku.getId(), sku.getSkuCode(), sku.effectivePrice(), sku.available());
+                sku.getId(), sku.getSkuCode(), sku.effectivePrice(), sku.available(), product.getModel3dUrl());
     }
 
     private ProductSkuEntity representativeSku(Long productId) {

@@ -24,6 +24,7 @@ import java.util.UUID;
  * <pre>
  *   images/yyyy/mm/&lt;uuid&gt;.png|jpg|gif|webp|svg   công khai (GET /storefront/files/...)
  *   videos/yyyy/mm/&lt;uuid&gt;.mp4|webm               công khai
+ *   models/yyyy/mm/&lt;uuid&gt;.glb                     công khai (3D product viewer)
  *   private/import-export/yyyy/mm/&lt;uuid&gt;.csv     RIÊNG TƯ - không bao giờ được phục vụ công khai, chỉ tải qua link ký có hạn
  * </pre>
  * File cũ nằm thẳng dưới `yyyy/mm/` vẫn được phục vụ như trước (không đổi URL đã lưu trong DB); `ie/` (CSV cũ) bị coi là riêng tư.
@@ -34,7 +35,7 @@ public class UploadStorage {
 
     /** Folder theo mục đích. */
     public enum Folder {
-        IMAGES("images"), VIDEOS("videos"), IMPORT_EXPORT("private/import-export");
+        IMAGES("images"), VIDEOS("videos"), MODELS("models"), IMPORT_EXPORT("private/import-export");
 
         final String path;
 

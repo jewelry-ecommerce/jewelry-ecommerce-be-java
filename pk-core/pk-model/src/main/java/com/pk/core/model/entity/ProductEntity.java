@@ -62,6 +62,10 @@ public class ProductEntity extends BaseEntity {
     @Column(name = "thumbnail_url")
     private String thumbnailUrl;
 
+    /** URL file .glb công khai cho viewer 3D (AI Stylist Xem 3D). */
+    @Column(name = "model_3d_url")
+    private String model3dUrl;
+
     /** EACH | STRAND | PAIR | SET | BOX | BAG | SHEET (V18). */
     @Column(name = "unit_of_measure")
     private String unitOfMeasure = "EACH";

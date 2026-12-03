@@ -2,7 +2,7 @@ package com.pk.core.business.ai;
 
 import java.math.BigDecimal;
 
-/** Sản phẩm đã gắn SKU đại diện (giá bán, tồn) để xếp hạng. */
+/** Sản phẩm đã gắn SKU đại diện (giá bán, tồn) để xếp hạng / try-on. */
 public record AiCandidate(
         long productId,
         Long categoryId,
@@ -15,6 +15,7 @@ public record AiCandidate(
         Long skuId,
         String skuCode,
         BigDecimal price,
-        int stock
+        int stock,
+        String model3dUrl
 ) {
 }

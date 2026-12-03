@@ -74,9 +74,10 @@ public class AiTryOnServiceImpl implements AiTryOnService {
     }
 
     private TryOnResponseDto buildVariants(byte[] userBytes, String userMime, TryOnAnalysis analysis) {
-        List<AiCandidate> catalog = orchestrator.openCatalog();
-        List<TryOnCatalogPicker.Picked> picks = TryOnCatalogPicker.pick(
-                catalog, analysis.regions(), analysis.styles(), properties.getTryOnMaxVariants());
+        // Lọc vùng trên toàn catalog → AI chọn SP hợp người → fallback Java pick.
+        List<AiCandidate> catalog = orchestrator.forTryOn(analysis.regions());
+        int max = properties.getTryOnMaxVariants();
+        List<TryOnCatalogPicker.Picked> picks = adviseOrFallbackPick(analysis, catalog, max);
         if (picks.isEmpty()) {
             return TryOnResponseDto.fail(catalogMissMessage(analysis.regions()), analysis.regions());
         }
@@ -90,6 +91,18 @@ public class AiTryOnServiceImpl implements AiTryOnService {
             return TryOnResponseDto.fail(message);
         }
         return TryOnResponseDto.success(analysis.regions(), variants);
+    }
+
+    private List<TryOnCatalogPicker.Picked> adviseOrFallbackPick(TryOnAnalysis analysis,
+                                                                List<AiCandidate> catalog,
+                                                                int max) {
+        List<Long> advised = gemini.adviseProductIds(analysis, catalog, max);
+        List<TryOnCatalogPicker.Picked> fromAi = TryOnCatalogPicker.pickByIds(
+                catalog, advised, analysis.regions(), analysis.styles(), max);
+        if (!fromAi.isEmpty()) {
+            return fromAi;
+        }
+        return TryOnCatalogPicker.pick(catalog, analysis.regions(), analysis.styles(), max);
     }
 
     private List<TryOnVariantResponseDto> generateAll(byte[] userBytes, String userMime,
@@ -123,9 +136,14 @@ public class AiTryOnServiceImpl implements AiTryOnService {
                 .productName(product.name())
                 .productSlug(product.slug())
                 .productThumbnailUrl(product.thumbnailUrl())
+                .model3dUrl(blankToNull(product.model3dUrl()))
                 .price(product.price())
                 .categoryName(product.categoryName())
                 .build();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String generateAndStore(byte[] userBytes, String userMime, TryOnCatalogPicker.Picked pick,

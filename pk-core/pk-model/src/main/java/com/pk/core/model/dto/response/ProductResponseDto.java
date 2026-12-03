@@ -38,6 +38,8 @@ public class ProductResponseDto extends BaseDto {
     private String material;
     private String occasion;
     private String thumbnailUrl;
+    /** URL .glb cho xem 3D (optional). */
+    private String model3dUrl;
     /** Giá thấp nhất trong các SKU còn bán (PUBLISHED) - tính lại từ skus, không lấy thẳng cột basePrice. */
     private BigDecimal priceFrom;
     private List<ProductSkuResponseDto> skus;

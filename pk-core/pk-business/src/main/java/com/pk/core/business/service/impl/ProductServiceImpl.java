@@ -51,9 +51,13 @@ import com.pk.core.model.entity.ProductAttributeEntity;
 import com.pk.core.model.entity.ProductAttributeValueEntity;
 import com.pk.core.model.entity.ProductSkuEntity;
 import com.pk.core.model.entity.SkuAttributeValueEntity;
+import com.pk.core.business.storage.GlbModelValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -92,6 +96,8 @@ public class ProductServiceImpl implements ProductService {
     private final ProductMixMatchRepo mixMatches;
     private final ProductApprovalRequestRepo approvalRequests;
     private final ProductApprovalSupport approvalSupport;
+    private final UploadStorage uploadStorage;
+    private final GlbModelValidator glbModelValidator;
 
     /** true: publish trực tiếp bị chặn (409 APPROVAL_REQUIRED), phải gửi duyệt. Mặc định false (demo: lưu nháp -> xuất bản). */
     @org.springframework.beans.factory.annotation.Value("${app.pim.require-approval:false}")
@@ -356,6 +362,7 @@ public class ProductServiceImpl implements ProductService {
 
         ProductResponseDto dto = ProductResponseDto.from(p, category != null ? category.getName() : null, priceFrom,
                 publishedSkus, productCollections);
+        dto.setModel3dUrl(p.getModel3dUrl());
         dto.setCategorySlug(category != null ? category.getSlug() : null);
         dto.setMedia(productMedia.findByProductId(p.getId()).stream().map(ProductMediaResponseDto::from).toList());
         return dto;
@@ -672,6 +679,10 @@ public class ProductServiceImpl implements ProductService {
         p.setMaterial(req.getMaterial());
         p.setOccasion(req.getOccasion());
         p.setThumbnailUrl(req.getThumbnailUrl());
+        if (req.getModel3dUrl() != null) {
+            String model3d = req.getModel3dUrl().trim();
+            p.setModel3dUrl(model3d.isEmpty() ? null : model3d);
+        }
         applyPim(p, req, false);
         applyBrandSeason(p, req);
         p.touch();
@@ -685,6 +696,23 @@ public class ProductServiceImpl implements ProductService {
             saveMixMatch(productId, req.getProductMixMatch());
         }
         return withDetail(toAdminDto(p), p);
+    }
+
+    @Transactional
+    @Override
+    public ProductResponseDto uploadModel3d(Long productId, MultipartFile file) {
+        ProductEntity product = requireProduct(productId);
+        assertNoPending(productId);
+        glbModelValidator.validate(file);
+        try (InputStream input = file.getInputStream()) {
+            String key = uploadStorage.save(UploadStorage.Folder.MODELS, "glb", input);
+            product.setModel3dUrl(uploadStorage.publicUrl(key));
+            product.touch();
+            products.update(product);
+            return withDetail(toAdminDto(product), product);
+        } catch (IOException | IllegalStateException failure) {
+            throw new BusinessException(503, ErrorCode.UPLOAD_STORAGE_UNAVAILABLE, "Upload storage unavailable");
+        }
     }
 
     @Transactional
@@ -771,6 +799,7 @@ public class ProductServiceImpl implements ProductService {
 
         ProductResponseDto dto = ProductResponseDto.from(p, category != null ? category.getName() : null, priceFrom,
                 skus, productCollections);
+        dto.setModel3dUrl(p.getModel3dUrl());
         dto.setCategorySlug(category != null ? category.getSlug() : null);
         dto.setCreatedById(p.getCreatedId());
         if (p.getBrandId() != null) {

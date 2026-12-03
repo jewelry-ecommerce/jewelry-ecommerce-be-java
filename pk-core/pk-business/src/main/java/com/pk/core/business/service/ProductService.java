@@ -8,6 +8,7 @@ import com.pk.core.model.dto.response.ProductCountsDto;
 import com.pk.core.model.dto.response.ProductFilterSectionDto;
 import com.pk.core.model.dto.response.ProductResponseDto;
 import com.pk.core.model.dto.response.ProductSkuResponseDto;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -75,6 +76,9 @@ public interface ProductService {
     /** Cập nhật sản phẩm - PUT /admin/catalog/products/{id}. KHÔNG đổi variants (xem
      * AdminUpdateProductRequestDto javadoc). */
     ProductResponseDto update(Long productId, AdminUpdateProductRequestDto req);
+
+    /** Upload file .glb và gắn {@code model3dUrl} — POST /admin/catalog/products/{id}/model-3d. */
+    ProductResponseDto uploadModel3d(Long productId, MultipartFile file);
 
     /** Xoá mềm (set deletedId/deletedDate) - DELETE /admin/catalog/products/{id}. Sau khi xoá mềm,
      * sản phẩm không còn xuất hiện ở bất kỳ truy vấn storefront/admin nào (searchAdmin/searchPublished/

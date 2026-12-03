@@ -4,8 +4,10 @@ import com.pk.core.business.ai.AiCandidate;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Chọn 2–3 SP published khác phong cách theo vùng cơ thể đã detect. */
@@ -14,8 +16,40 @@ public final class TryOnCatalogPicker {
     private TryOnCatalogPicker() {
     }
 
+    /** Lọc SPU theo vùng đeo (tên/category chứa nhẫn, lắc, dây…). Không cap số lượng. */
+    public static List<AiCandidate> matchingRegions(List<AiCandidate> catalog, List<String> regions) {
+        return filterByRegions(catalog, regions);
+    }
+
+    /** Map productIds (đã validate) → Picked; thiếu id thì bỏ qua. */
+    public static List<Picked> pickByIds(List<AiCandidate> pool, List<Long> productIds,
+                                         List<String> regions, List<String> styles, int max) {
+        if (pool == null || pool.isEmpty() || productIds == null || productIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, AiCandidate> byId = new LinkedHashMap<>();
+        for (AiCandidate candidate : pool) {
+            byId.putIfAbsent(candidate.productId(), candidate);
+        }
+        List<String> useStyles = styles == null || styles.isEmpty() ? TryOnBodyRegion.STYLES : styles;
+        int limit = Math.min(Math.max(1, max), 3);
+        List<Picked> picks = new ArrayList<>();
+        for (Long id : productIds) {
+            if (picks.size() >= limit || id == null) {
+                break;
+            }
+            AiCandidate chosen = byId.get(id);
+            if (chosen == null) {
+                continue;
+            }
+            String style = useStyles.get(picks.size() % useStyles.size());
+            picks.add(new Picked(style, regionFor(chosen, regions == null ? List.of() : regions), chosen));
+        }
+        return picks;
+    }
+
     public static List<Picked> pick(List<AiCandidate> catalog, List<String> regions, List<String> styles, int max) {
-        List<AiCandidate> matched = filterByRegions(catalog, regions);
+        List<AiCandidate> matched = matchingRegions(catalog, regions);
         if (matched.isEmpty()) {
             return List.of();
         }

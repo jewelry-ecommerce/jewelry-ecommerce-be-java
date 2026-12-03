@@ -162,6 +162,20 @@ public class AdminCatalogRest extends AbstractRest {
         }
     }
 
+    /** Upload .glb và gắn model3dUrl cho nút Xem 3D (try-on). */
+    @PostMapping(value = UrlAdminConstant.Catalog.PRODUCTS + "/{productId}/model-3d",
+            consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public BaseRes uploadProductModel3d(@PathVariable Long productId,
+                                        @org.springframework.web.bind.annotation.RequestPart("file")
+                                        org.springframework.web.multipart.MultipartFile file,
+                                        HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        try {
+            return restSuccessHandle.handleSuccess(productService.uploadModel3d(productId, file));
+        } catch (Exception ex) {
+            return restErrorHandle.handleException(ex, httpRequest, httpResponse);
+        }
+    }
+
     /** 204 No Content: không có body nên không bọc AbstractRest/try-catch, giống các endpoint 204
      * khác của dự án (AuthRest.logout...) - lỗi (nếu có) rơi vào GlobalExceptionHandler. */
     @DeleteMapping(UrlAdminConstant.Catalog.PRODUCTS + "/{productId}")

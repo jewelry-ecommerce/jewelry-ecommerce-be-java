@@ -20,6 +20,8 @@ public class TryOnVariantResponseDto {
     private String productName;
     private String productSlug;
     private String productThumbnailUrl;
+    /** URL .glb đúng SPU — FE chỉ hiện Xem 3D khi có. */
+    private String model3dUrl;
     private BigDecimal price;
     private String categoryName;
 }

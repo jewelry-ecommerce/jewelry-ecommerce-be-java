@@ -2,6 +2,7 @@ package com.pk.core.business.ai.tryon;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pk.core.business.ai.AiCandidate;
 import com.pk.core.business.ai.AiProperties;
 import com.pk.core.business.ai.GeminiGenerateEndpoint;
 import lombok.extern.slf4j.Slf4j;
@@ -19,10 +20,11 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -56,18 +58,41 @@ public class GeminiTryOnClient {
 
     public TryOnAnalysis analyze(byte[] imageBytes, String mimeType, String styleHint) {
         if (!semaphore.tryAcquire()) {
-            return new TryOnAnalysis(List.of(), List.of(), "AI đang bận, thử lại sau");
+            return TryOnAnalysis.rejected("AI đang bận, thử lại sau");
         }
         try {
             String text = chatVisionText(imageBytes, mimeType, styleHint);
-            return parseAnalysisText(text);
+            return TryOnAnalysisParser.parseAnalysis(mapper, text);
         } catch (RestClientResponseException ex) {
             log.warn("try-on analyze HTTP {} {}", ex.getStatusCode().value(), briefBody(ex.getResponseBodyAsString()));
-            return new TryOnAnalysis(List.of(), List.of(),
+            return TryOnAnalysis.rejected(
                     "Không phân tích được ảnh (HTTP " + ex.getStatusCode().value() + "), thử lại sau");
         } catch (RuntimeException ex) {
             log.warn("try-on analyze failed: {}", ex.toString());
-            return new TryOnAnalysis(List.of(), List.of(), "Không phân tích được ảnh, thử lại sau");
+            return TryOnAnalysis.rejected("Không phân tích được ảnh, thử lại sau");
+        } finally {
+            semaphore.release();
+        }
+    }
+
+    /**
+     * NV tư vấn chọn productId từ pool đã lọc vùng + traits người.
+     * Trả list rỗng nếu fail → caller fallback Java pick.
+     */
+    public List<Long> adviseProductIds(TryOnAnalysis analysis, List<AiCandidate> pool, int max) {
+        if (pool == null || pool.isEmpty() || analysis == null || !analysis.usable()) {
+            return List.of();
+        }
+        if (!semaphore.tryAcquire()) {
+            return List.of();
+        }
+        try {
+            String text = chatText(advisePrompt(analysis, pool, max));
+            List<Long> raw = TryOnAnalysisParser.parseProductIds(mapper, text, max);
+            return retainInPool(raw, pool, max);
+        } catch (RuntimeException ex) {
+            log.warn("try-on advise products failed: {}", ex.toString());
+            return List.of();
         } finally {
             semaphore.release();
         }
@@ -123,38 +148,38 @@ public class GeminiTryOnClient {
     }
 
     private String chatVisionText(byte[] imageBytes, String mimeType, String styleHint) {
-        String raw = client.post()
-                .uri(chatCompletionsUri())
-                .header("Authorization", "Bearer " + properties.getApiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(chatVisionBody(imageBytes, mimeType, styleHint))
-                .retrieve()
-                .body(String.class);
-        try {
-            JsonNode content = mapper.readTree(raw).path("choices").path(0).path("message").path("content");
-            if (content.isMissingNode() || content.isNull() || content.asText().isBlank()) {
-                throw new IllegalStateException("empty chat vision content");
-            }
-            return content.asText();
-        } catch (RuntimeException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new IllegalStateException("invalid chat vision response", ex);
-        }
-    }
-
-    private Map<String, Object> chatVisionBody(byte[] imageBytes, String mimeType, String styleHint) {
         String mime = mimeType == null || mimeType.isBlank() ? "image/jpeg" : mimeType;
         String dataUrl = "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
         List<Map<String, Object>> content = List.of(
                 Map.of("type", "text", "text", analyzePrompt(styleHint)),
                 Map.of("type", "image_url", "image_url", Map.of("url", dataUrl)));
+        return chatText(content);
+    }
+
+    private String chatText(Object userContent) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", properties.chatModel());
         payload.put("temperature", properties.getTemperature());
         payload.put("max_tokens", ANALYZE_MAX_OUTPUT_TOKENS);
-        payload.put("messages", List.of(Map.of("role", "user", "content", content)));
-        return payload;
+        payload.put("messages", List.of(Map.of("role", "user", "content", userContent)));
+        String raw = client.post()
+                .uri(chatCompletionsUri())
+                .header("Authorization", "Bearer " + properties.getApiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .body(String.class);
+        try {
+            JsonNode content = mapper.readTree(raw).path("choices").path(0).path("message").path("content");
+            if (content.isMissingNode() || content.isNull() || content.asText().isBlank()) {
+                throw new IllegalStateException("empty chat content");
+            }
+            return content.asText();
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("invalid chat response", ex);
+        }
     }
 
     private URI chatCompletionsUri() {
@@ -235,15 +260,70 @@ public class GeminiTryOnClient {
 
     private static String analyzePrompt(String styleHint) {
         StringBuilder text = new StringBuilder();
-        text.append("Bạn là stylist trang sức. Phân tích ảnh người dùng. ");
-        text.append("Chỉ trả JSON {\"regions\":[string],\"styles\":[string],\"rejectReason\":string|null}. ");
+        text.append("Bạn là nhân viên tư vấn trang sức chuyên nghiệp. Phân tích ảnh khách. ");
+        text.append("Chỉ trả JSON {\"regions\":[string],\"styles\":[string],\"audienceHint\":string,");
+        text.append("\"handOrBodyNote\":string|null,\"rejectReason\":string|null}. ");
         text.append("regions chỉ dùng: wrist,ankle,neck,ear,finger,hand_combo. ");
-        text.append("styles chỉ dùng: minimal,statement,everyday (chọn 2 hoặc 3). ");
+        text.append("styles chỉ dùng: minimal,statement,everyday (chọn 1–3). ");
+        text.append("audienceHint chỉ dùng: feminine,masculine,neutral,unknown — dựa vẻ tay/cơ thể trên ảnh ");
+        text.append("(vd. bàn tay nữ thường feminine, bàn tay nam thường masculine; không chắc → unknown/neutral). ");
+        text.append("handOrBodyNote: một câu ngắn tiếng Việt (tay mảnh/to, tone da…) hoặc null. ");
         text.append("Nếu không thấy cổ tay/cổ chân/cổ/tai/ngón tay rõ → regions=[] và rejectReason tiếng Việt. ");
         if (styleHint != null && !styleHint.isBlank()) {
-            text.append("Gợi ý phong cách khách: ").append(styleHint.trim()).append(". ");
+            text.append("Khách gõ thêm phong cách: ").append(styleHint.trim()).append(". ");
         }
         return text.toString();
+    }
+
+    private static String advisePrompt(TryOnAnalysis analysis, List<AiCandidate> pool, int max) {
+        int limit = Math.min(Math.max(1, max), 3);
+        StringBuilder text = new StringBuilder();
+        text.append("Bạn là nhân viên tư vấn trang sức. Chọn sản phẩm hợp NGƯỜI trên ảnh (đã phân tích). ");
+        text.append("Chỉ trả JSON {\"productIds\":[number]} tối đa ").append(limit).append(" id. ");
+        text.append("Chỉ được dùng id trong danh sách. Ưu tiên audienceHint + handOrBodyNote + styles; ");
+        text.append("ví dụ feminine/tay mảnh → món thanh mảnh; masculine/tay to → band đơn giản, ít đá nữ tính. ");
+        text.append("Traits: audience=").append(analysis.audienceOrUnknown());
+        text.append("; note=").append(analysis.handOrBodyNote() == null ? "" : analysis.handOrBodyNote());
+        text.append("; styles=").append(String.join(",", analysis.styles()));
+        text.append("; regions=").append(String.join(",", analysis.regions())).append(". ");
+        text.append("Catalog:");
+        int i = 0;
+        for (AiCandidate c : pool) {
+            if (i++ >= 60) {
+                break;
+            }
+            text.append(" [id=").append(c.productId())
+                    .append("; name=").append(safe(c.name()))
+                    .append("; cat=").append(safe(c.categoryName()))
+                    .append("; material=").append(safe(c.material()))
+                    .append("; price=").append(c.price() == null ? "" : c.price().toPlainString())
+                    .append(']');
+        }
+        return text.toString();
+    }
+
+    private static List<Long> retainInPool(List<Long> ids, List<AiCandidate> pool, int max) {
+        Set<Long> allowed = new HashSet<>();
+        for (AiCandidate c : pool) {
+            allowed.add(c.productId());
+        }
+        List<Long> out = new ArrayList<>();
+        for (Long id : ids) {
+            if (out.size() >= Math.max(1, max)) {
+                break;
+            }
+            if (id != null && allowed.contains(id) && !out.contains(id)) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
+    private static String safe(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return value.replace(']', ' ').replace('[', ' ').trim();
     }
 
     private static String generatePrompt(String productName, String style, String region) {
@@ -254,33 +334,6 @@ public class GeminiTryOnClient {
                 + style + " piece named \"" + productName + "\". "
                 + "The jewelry must look worn on the body (not a floating product shot). "
                 + "No text, watermark, logo, or border.";
-    }
-
-    private TryOnAnalysis parseAnalysisText(String text) {
-        try {
-            if (text == null || text.isBlank()) {
-                return new TryOnAnalysis(List.of(), List.of(), "AI không trả kết quả phân tích");
-            }
-            JsonNode root = mapper.readTree(unwrap(text));
-            List<String> regions = readStringList(root.get("regions"));
-            List<String> styles = readStringList(root.get("styles"));
-            String reject = textOrNull(root.get("rejectReason"));
-            List<String> cleanRegions = regions.stream().filter(TryOnBodyRegion::supported).distinct().toList();
-            List<String> cleanStyles = styles.isEmpty() ? TryOnBodyRegion.STYLES : styles.stream()
-                    .map(s -> s.toLowerCase(Locale.ROOT))
-                    .filter(TryOnBodyRegion.STYLES::contains)
-                    .distinct()
-                    .toList();
-            if (cleanRegions.isEmpty()) {
-                String reason = reject == null || reject.isBlank()
-                        ? "Không nhận diện được bộ phận đeo trang sức trên ảnh"
-                        : reject;
-                return new TryOnAnalysis(List.of(), cleanStyles, reason);
-            }
-            return new TryOnAnalysis(cleanRegions, cleanStyles.isEmpty() ? TryOnBodyRegion.STYLES : cleanStyles, null);
-        } catch (Exception ex) {
-            return new TryOnAnalysis(List.of(), List.of(), "Không đọc được kết quả phân tích ảnh");
-        }
     }
 
     private byte[] firstImageBytes(String raw) {
@@ -315,36 +368,4 @@ public class GeminiTryOnClient {
         return oneLine.length() <= 200 ? oneLine : oneLine.substring(0, 200);
     }
 
-    private static String unwrap(String text) {
-        String trimmed = text.trim();
-        if (trimmed.startsWith("```")) {
-            int start = trimmed.indexOf('{');
-            int end = trimmed.lastIndexOf('}');
-            if (start >= 0 && end > start) {
-                return trimmed.substring(start, end + 1);
-            }
-        }
-        return trimmed;
-    }
-
-    private static List<String> readStringList(JsonNode node) {
-        if (node == null || !node.isArray()) {
-            return List.of();
-        }
-        List<String> values = new ArrayList<>();
-        for (JsonNode item : node) {
-            if (item != null && item.isTextual() && !item.asText().isBlank()) {
-                values.add(item.asText().trim().toLowerCase(Locale.ROOT));
-            }
-        }
-        return values;
-    }
-
-    private static String textOrNull(JsonNode node) {
-        if (node == null || node.isNull() || !node.isTextual()) {
-            return null;
-        }
-        String value = node.asText();
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }
