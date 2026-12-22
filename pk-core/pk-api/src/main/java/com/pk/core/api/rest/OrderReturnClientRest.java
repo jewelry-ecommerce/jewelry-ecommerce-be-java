@@ -69,13 +69,18 @@ public class OrderReturnClientRest extends AbstractRest {
                                    @RequestParam(required = false) String refundBankAccountNumber,
                                    @RequestParam(required = false) String refundBankName,
                                    @RequestParam(required = false) String refundBankBranch,
+                                   @RequestParam(required = false) String guestPhone,
                                    @RequestPart(value = "files", required = false) List<MultipartFile> evidence,
                                    HttpServletRequest rq, HttpServletResponse rs) {
         return run(() -> {
+            if (user == null) {
+                returns.assertGuestCanCreate(orderId, guestPhone);
+            }
             OmsRequestDtos.OrderReturn body = parseMultipart(orderId, type, reason, returnItems, exchangeItems,
                     shippingAddress, note, refundBankAccountHolder, refundBankAccountNumber, refundBankName,
                     refundBankBranch, evidence);
-            return returns.createForCustomer(body, user.getId());
+            body.setGuestPhone(guestPhone);
+            return user == null ? returns.createForGuest(body) : returns.createForCustomer(body, user.getId());
         }, rq, rs);
     }
 
@@ -84,25 +89,31 @@ public class OrderReturnClientRest extends AbstractRest {
     public BaseRes createJson(@AuthenticationPrincipal SecurityUser user,
                               @org.springframework.web.bind.annotation.RequestBody OmsRequestDtos.OrderReturn body,
                               HttpServletRequest rq, HttpServletResponse rs) {
-        return run(() -> returns.createForCustomer(body, user.getId()), rq, rs);
+        return run(() -> user == null ? returns.createForGuest(body) : returns.createForCustomer(body, user.getId()), rq, rs);
     }
 
     @GetMapping(B + "/{id}")
     public BaseRes detail(@AuthenticationPrincipal SecurityUser user, @PathVariable String id,
+                          @RequestParam(required = false) String guestPhone,
                           HttpServletRequest rq, HttpServletResponse rs) {
-        return run(() -> returns.detailForCustomer(id, user.getId()), rq, rs);
+        return run(() -> user == null ? returns.detailForGuest(id, guestPhone)
+                : returns.detailForCustomer(id, user.getId()), rq, rs);
     }
 
     @GetMapping(B + "/by-code/{returnCode}")
     public BaseRes byCode(@AuthenticationPrincipal SecurityUser user, @PathVariable String returnCode,
+                          @RequestParam(required = false) String guestPhone,
                           HttpServletRequest rq, HttpServletResponse rs) {
-        return run(() -> returns.detailForCustomer(returnCode, user.getId()), rq, rs);
+        return run(() -> user == null ? returns.detailForGuest(returnCode, guestPhone)
+                : returns.detailForCustomer(returnCode, user.getId()), rq, rs);
     }
 
     @PutMapping(B + "/by-code/{returnCode}/cancel")
     public BaseRes cancel(@AuthenticationPrincipal SecurityUser user, @PathVariable String returnCode,
+                          @RequestParam(required = false) String guestPhone,
                           HttpServletRequest rq, HttpServletResponse rs) {
-        return run(() -> returns.cancelForCustomer(returnCode, user.getId()), rq, rs);
+        return run(() -> user == null ? returns.cancelForGuest(returnCode, guestPhone)
+                : returns.cancelForCustomer(returnCode, user.getId()), rq, rs);
     }
 
     private OmsRequestDtos.OrderReturn parseMultipart(String orderId, String type, String reason,

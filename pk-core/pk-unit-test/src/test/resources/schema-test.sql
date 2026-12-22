@@ -212,6 +212,7 @@ CREATE TABLE products (
     material          VARCHAR(80),
     occasion          VARCHAR(80),
     thumbnail_url     VARCHAR(500),
+    model_3d_url      VARCHAR(500),
     unit_of_measure   VARCHAR(20) NOT NULL DEFAULT 'EACH',
     tax_rate_override NUMERIC(5, 2),
     weight_gram       NUMERIC(10, 2),

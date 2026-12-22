@@ -83,6 +83,9 @@ public class SecurityConfig {
                         // Khách vãng lai: đặt hàng, báo giá, tra cứu đơn (mã đơn + SĐT) không cần đăng nhập.
                         .requestMatchers(HttpMethod.POST, v1(UrlConstant.Order.GUEST), v1(UrlConstant.Checkout.QUOTE_GUEST)).permitAll()
                         .requestMatchers(HttpMethod.GET, v1(UrlConstant.Order.GUEST + "/*")).permitAll()
+                        // Đổi trả: khách vãng lai được gọi API, service kiểm tra SĐT của đơn vãng lai.
+                        .requestMatchers(v1(UrlConstant.OrderReturnClient.BASE),
+                                v1(UrlConstant.OrderReturnClient.BASE + "/**")).permitAll()
                         // File ảnh/video đã upload: công khai, chỉ GET.
                         .requestMatchers(HttpMethod.GET, v1(UrlConstant.Storefront.FILES + "/**")).permitAll()
                         // File riêng tư (CSV import/export): chỉ GET, tự xác thực bằng chữ ký + hạn trong query (exp, sig).

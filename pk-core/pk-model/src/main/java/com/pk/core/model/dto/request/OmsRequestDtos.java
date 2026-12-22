@@ -96,6 +96,8 @@ public final class OmsRequestDtos {
     public static class OrderReturn {
         /** Id hoặc mã đơn gốc. */
         private String orderId;
+        /** SĐT khách dùng để tra cứu đơn khi chưa đăng nhập. */
+        private String guestPhone;
         /** Chỉ dùng khi BÁO GIÁ lại một yêu cầu Pending đang sửa: id/mã yêu cầu; số lượng đang giữ chỗ của chính nó
          *  không bị tính là đã dùng, trường bỏ trống lấy từ yêu cầu hiện có. */
         private String returnId;

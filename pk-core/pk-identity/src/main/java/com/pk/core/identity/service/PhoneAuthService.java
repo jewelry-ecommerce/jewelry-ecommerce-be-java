@@ -5,6 +5,7 @@ import com.pk.core.model.dto.request.ResetPasswordRequestDto;
 import com.pk.core.model.dto.request.VerifyOtpRequestDto;
 import com.pk.core.model.dto.response.MessageResponseDto;
 import com.pk.core.model.dto.response.OtpVerificationResponseDto;
+import com.pk.core.model.dto.response.ResetPasswordVerificationDto;
 import com.pk.core.model.dto.response.ResolvePhoneResponseDto;
 import com.pk.core.model.dto.response.TokenResponseDto;
 
@@ -29,6 +30,9 @@ public interface PhoneAuthService {
 
     /** Gửi OTP quên mật khẩu. Luôn trả thành công kể cả SĐT chưa đăng ký (không lộ SĐT nào có tài khoản). */
     MessageResponseDto forgotPassword(String phone);
+
+    /** Kiểm tra OTP quên mật khẩu và trả reset token dùng một lần. */
+    ResetPasswordVerificationDto verifyForgotPasswordOtp(VerifyOtpRequestDto req);
 
     /** Kiểm tra OTP quên mật khẩu rồi đặt mật khẩu mới. */
     MessageResponseDto resetPassword(ResetPasswordRequestDto req);

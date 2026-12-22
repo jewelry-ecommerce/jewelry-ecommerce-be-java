@@ -33,9 +33,19 @@ public interface OrderReturnService {
     /** Khách đăng nhập tạo yêu cầu đổi/trả cho đơn của mình. */
     Map<String, Object> createForCustomer(OmsRequestDtos.OrderReturn req, Long customerId);
 
+    /** Khách chưa đăng nhập tạo yêu cầu cho đơn vãng lai, xác thực bằng SĐT nhận hàng. */
+    Map<String, Object> createForGuest(OmsRequestDtos.OrderReturn req);
+
+    /** Kiểm tra khách vãng lai có quyền gửi yêu cầu cho đơn này trước khi lưu ảnh bằng chứng. */
+    void assertGuestCanCreate(String orderId, String guestPhone);
+
     /** Khách xem chi tiết yêu cầu của mình (theo id hoặc mã RT...). */
     Map<String, Object> detailForCustomer(String idOrCode, Long customerId);
 
+    Map<String, Object> detailForGuest(String idOrCode, String guestPhone);
+
     /** Khách huỷ yêu cầu Pending của mình. */
     Map<String, Object> cancelForCustomer(String idOrCode, Long customerId);
+
+    Map<String, Object> cancelForGuest(String idOrCode, String guestPhone);
 }

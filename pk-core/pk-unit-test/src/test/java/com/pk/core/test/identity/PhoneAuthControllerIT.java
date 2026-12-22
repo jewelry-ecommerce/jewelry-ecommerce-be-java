@@ -144,6 +144,40 @@ class PhoneAuthControllerIT extends IntegrationTestBase {
     }
 
     @Test
+    void forgotPasswordOtpVerificationIssuesTokenForReset() throws Exception {
+        String phone = uniquePhone();
+        registerCustomer(phone);
+        postJson(BASE + "/forgot-password", Map.of("phone", phone)).andExpect(status().isOk());
+
+        postJson(BASE + "/forgot-password/verify-otp", Map.of("phone", phone, "otp", "000000"))
+                .andExpect(status().isBadRequest());
+
+        String token = body(postJson(BASE + "/forgot-password/verify-otp", Map.of("phone", phone, "otp", OTP))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.success").value(true)))
+                .get("resetToken").asText();
+
+        postJson(BASE + "/reset-password", Map.of("resetToken", token, "newPassword", "NewPassword2!"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.success").value(true));
+        postJson("/api/v1/auth/login", Map.of("phone", phone, "password", "NewPassword2!"))
+                .andExpect(status().isOk());
+
+        postJson(BASE + "/reset-password", Map.of("resetToken", token, "newPassword", "Another3!xx"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registrationTokenCannotResetPassword() throws Exception {
+        String phone = uniquePhone();
+        postJson(BASE + "/register/send-otp", Map.of("phone", phone)).andExpect(status().isOk());
+        String token = body(postJson(BASE + "/register/verify-otp", Map.of("phone", phone, "otp", OTP)))
+                .get("registrationToken").asText();
+        postJson(BASE + "/reset-password", Map.of("resetToken", token, "newPassword", "NewPassword2!"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void forgotPasswordForUnknownPhoneStillReturns200() throws Exception {
         postJson(BASE + "/forgot-password", Map.of("phone", uniquePhone()))
                 .andExpect(status().isOk())
