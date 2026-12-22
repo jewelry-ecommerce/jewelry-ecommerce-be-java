@@ -84,6 +84,16 @@ public class StorefrontAuthRest extends AbstractRest {
         }
     }
 
+    @PostMapping(UrlIdentConstant.StorefrontAuth.BASE + "/forgot-password/verify-otp")
+    public BaseRes verifyForgotPasswordOtp(@Valid @RequestBody VerifyOtpRequestDto request,
+                                           HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        try {
+            return restSuccessHandle.handleSuccess(phoneAuthService.verifyForgotPasswordOtp(request));
+        } catch (Exception ex) {
+            return restErrorHandle.handleException(ex, httpRequest, httpResponse);
+        }
+    }
+
     @PostMapping(UrlIdentConstant.StorefrontAuth.BASE + "/reset-password")
     public BaseRes resetPassword(@Valid @RequestBody ResetPasswordRequestDto request,
                                  HttpServletRequest httpRequest, HttpServletResponse httpResponse) {

@@ -17,6 +17,7 @@ import com.pk.core.model.dto.request.ResetPasswordRequestDto;
 import com.pk.core.model.dto.request.VerifyOtpRequestDto;
 import com.pk.core.model.dto.response.MessageResponseDto;
 import com.pk.core.model.dto.response.OtpVerificationResponseDto;
+import com.pk.core.model.dto.response.ResetPasswordVerificationDto;
 import com.pk.core.model.dto.response.ResolvePhoneResponseDto;
 import com.pk.core.model.dto.response.TokenResponseDto;
 import com.pk.core.model.dto.response.UserResponseDto;
@@ -103,7 +104,8 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
     @Override
     public TokenResponseDto completeRegistration(RegisterCompleteRequestDto req) {
         PhoneOtpEntity otp = otps.findByRegistrationTokenHash(sha256(req.getRegistrationToken()));
-        if (otp == null || otp.isConsumed() || otp.isRegistrationExpired()) {
+        if (otp == null || !PhoneOtpEntity.REGISTER.equals(otp.getPurpose())
+                || otp.isConsumed() || otp.isRegistrationExpired()) {
             throw BusinessException.badRequest(ErrorCode.REGISTRATION_TOKEN_INVALID,
                     "Phiên đăng ký không hợp lệ hoặc đã hết hạn");
         }
@@ -144,14 +146,27 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     @Override
-    public MessageResponseDto resetPassword(ResetPasswordRequestDto req) {
+    public ResetPasswordVerificationDto verifyForgotPasswordOtp(VerifyOtpRequestDto req) {
         String phone = PhoneUtil.normalize(req.getPhone());
-        UserEntity user = users.findByPhone(phone);
-        if (user == null) {
-            // Cùng lỗi với "sai OTP" để không lộ SĐT chưa đăng ký.
+        if (users.countByPhone(phone) == 0) {
             throw BusinessException.badRequest(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã được sử dụng");
         }
         PhoneOtpEntity otp = checkCode(phone, req.getOtp(), PhoneOtpEntity.RESET_PASSWORD);
+        String token = newRegistrationToken();
+        otp.markVerified(sha256(token), plusSeconds(REGISTRATION_TOKEN_TTL_SECONDS));
+        otp.touch();
+        otps.update(otp);
+        return new ResetPasswordVerificationDto(true, token, REGISTRATION_TOKEN_TTL_SECONDS);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    @Override
+    public MessageResponseDto resetPassword(ResetPasswordRequestDto req) {
+        PhoneOtpEntity otp = resolveResetOtp(req);
+        UserEntity user = users.findByPhone(otp.getPhone());
+        if (user == null) {
+            throw BusinessException.badRequest(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã được sử dụng");
+        }
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
         user.touch();
         users.update(user);
@@ -161,6 +176,29 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
         // Mật khẩu đổi thì mọi phiên cũ (refresh token) phải hết hiệu lực - phòng khi mật khẩu cũ đã bị lộ.
         refreshTokens.revokeAllForUser(user.getId());
         return MessageResponseDto.ok("Đã đặt lại mật khẩu");
+    }
+
+    private PhoneOtpEntity resolveResetOtp(ResetPasswordRequestDto req) {
+        if (req.getResetToken() != null && !req.getResetToken().isBlank()) {
+            return findResetToken(req.getResetToken().trim());
+        }
+        if (req.getPhone() == null || req.getPhone().isBlank() || req.getOtp() == null || req.getOtp().isBlank()) {
+            throw BusinessException.badRequest(ErrorCode.VALIDATION_FAILED, "Thiếu thông tin đặt lại mật khẩu");
+        }
+        String phone = PhoneUtil.normalize(req.getPhone());
+        if (users.findByPhone(phone) == null) {
+            throw BusinessException.badRequest(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã được sử dụng");
+        }
+        return checkCode(phone, req.getOtp(), PhoneOtpEntity.RESET_PASSWORD);
+    }
+
+    private PhoneOtpEntity findResetToken(String token) {
+        PhoneOtpEntity otp = otps.findByRegistrationTokenHash(sha256(token));
+        if (otp == null || !PhoneOtpEntity.RESET_PASSWORD.equals(otp.getPurpose())
+                || otp.isConsumed() || otp.isRegistrationExpired()) {
+            throw BusinessException.badRequest(ErrorCode.OTP_INVALID, "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn");
+        }
+        return otp;
     }
 
     /** Tạo OTP mới (có giới hạn tần suất) rồi gửi. */

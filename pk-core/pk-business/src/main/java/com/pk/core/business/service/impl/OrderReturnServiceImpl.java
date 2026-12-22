@@ -964,21 +964,91 @@ public class OrderReturnServiceImpl implements OrderReturnService {
 
     @Transactional(readOnly = true)
     @Override
+    public void assertGuestCanCreate(String orderId, String guestPhone) {
+        assertGuestOrder(findOrder(orderId), guestPhone);
+    }
+
+    @Transactional
+    @Override
+    public Map<String, Object> createForGuest(OmsRequestDtos.OrderReturn req) {
+        if (req == null || req.getOrderId() == null || req.getOrderId().isBlank()) {
+            throw bad("Thiếu mã đơn hàng");
+        }
+        OrderEntity order = findOrder(req.getOrderId());
+        assertGuestOrder(order, req.getGuestPhone());
+        if (!OrderEntity.DELIVERED.equals(order.getStatus())) {
+            throw bad("Chỉ đơn đã giao mới được yêu cầu đổi trả");
+        }
+        Map<String, Object> created = create(req, new OrderOmsService.Actor(null, "GUEST"));
+        created.put("orderReturnCode", created.get("returnCode"));
+        return created;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public Map<String, Object> detailForCustomer(String idOrCode, Long customerId) {
-        OrderReturnEntity r = find(idOrCode);
+        OrderReturnEntity r = findForClient(idOrCode);
         assertCustomerOwns(r, customerId);
+        return detailMap(r);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<String, Object> detailForGuest(String idOrCode, String guestPhone) {
+        OrderReturnEntity r = findForClient(idOrCode);
+        assertGuestOrder(orders.findOne(r.getOrderId()), guestPhone);
         return detailMap(r);
     }
 
     @Transactional
     @Override
+    public Map<String, Object> cancelForGuest(String idOrCode, String guestPhone) {
+        OrderReturnEntity r = findForClient(idOrCode);
+        assertGuestOrder(orders.findOne(r.getOrderId()), guestPhone);
+        OmsRequestDtos.OrderReturn req = new OmsRequestDtos.OrderReturn();
+        req.setStatus(CANCELLED);
+        req.setNote("Khách huỷ yêu cầu đổi trả");
+        return update(r.getCode(), req, new OrderOmsService.Actor(null, "GUEST"));
+    }
+
+    private OrderReturnEntity findForClient(String key) {
+        String k = key == null ? "" : key.trim();
+        OrderReturnEntity r = k.isEmpty() ? null : returns.findByCode(k);
+        if (r == null && k.matches("\\d{1,18}")) {
+            r = returns.findOne(Long.parseLong(k));
+        }
+        if (r != null) {
+            return r;
+        }
+        OrderEntity order = k.isEmpty() ? null : orders.findByCode(k);
+        if (order != null) {
+            r = returns.findByOrderId(order.getId()).stream()
+                    .max(Comparator.comparing(OrderReturnEntity::getId))
+                    .orElse(null);
+        }
+        if (r == null) {
+            throw new ResourceNotFoundException("Yêu cầu đổi trả", "OrderReturn", key);
+        }
+        return r;
+    }
+
+    private void assertGuestOrder(OrderEntity order, String guestPhone) {
+        String expected = order == null || order.getShipPhone() == null ? "" : order.getShipPhone().replaceAll("[^0-9]", "");
+        String actual = guestPhone == null ? "" : guestPhone.replaceAll("[^0-9]", "");
+        if (order == null || order.getUserId() != null || expected.isEmpty() || !expected.equals(actual)) {
+            throw BusinessException.forbidden(ErrorCode.FORBIDDEN, "Bạn không có quyền với yêu cầu đổi trả của đơn này");
+        }
+    }
+
+    @Transactional
+    @Override
     public Map<String, Object> cancelForCustomer(String idOrCode, Long customerId) {
-        OrderReturnEntity r = find(idOrCode);
+        OrderReturnEntity r = findForClient(idOrCode);
         assertCustomerOwns(r, customerId);
         OmsRequestDtos.OrderReturn req = new OmsRequestDtos.OrderReturn();
         req.setStatus(CANCELLED);
         req.setNote("Khách huỷ yêu cầu đổi trả");
-        return update(idOrCode, req, new OrderOmsService.Actor(customerId, "CUSTOMER"));
+        return update(r.getCode(), req, new OrderOmsService.Actor(customerId, "CUSTOMER"));
     }
 
     private void assertCustomerOwns(OrderReturnEntity r, Long customerId) {
